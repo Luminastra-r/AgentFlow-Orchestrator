@@ -1,0 +1,8 @@
+{
+  "state": "RUNTIME_APPROVAL_BLOCKED",
+  "reason": "APPROVAL_RECEIPT_MISSING",
+  "planVersionId": "5810029c-03f6-4551-b750-36137070ba7a",
+  "planHash": "c354d63159c2e71969ba6fec6c5bfbbf9db3ef2188923aa8ca2075f2c3a2d74f",
+  "pid": 26084,
+  "at": "2026-11-13T15:50:24.361Z"
+}

@@ -1,0 +1,3 @@
+# Formal layered acceptance: current boundary
+
+The existing ExecutionGate remains the sole Task acceptance gate. Current Milestone and Project gap evaluators persist only INCOMPLETE via the existing transaction and EventEngine; they do not alter milestone or project completion. The historical integration checker can record CHECKS_PASSED but that is not formal Integration Acceptance. Plan-bound criterion coverage checks historical ownership and selected evidence; it does not prove current integrated bytes or all deliverables and milestone requirements. Positive Integration, Milestone, and Project acceptance and acceptance staleness propagation remain unimplemented.

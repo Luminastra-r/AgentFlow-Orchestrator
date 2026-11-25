@@ -1,0 +1,11 @@
+# Fake Host Harness
+
+The Fake Host uses the actual Application Composition Root with controlled data/transport fixtures. It does not directly write component success flags into SQLite. Model requests use the real ModelGateway, HTTP Provider Adapter, Proxy, Permit authority, Evidence and Budget against a loopback Fake Provider. Agent/ACP support is conditional on actual mode and registrations.
+
+Assembly faults are introduced by omitting or swapping real root objects, removing actual consumer/hook/probe registration, supplying duplicate Provider instances or revoking components. Assertions inspect the verifier and core admission outcomes; a hand-authored serialized manifest cannot stand in for those objects.
+
+Coverage should include missing Gateway, Budget, Permit, Security, health consumer, Recovery hook, required probe, unregistered Adapter, duplicate Provider, unknown plugin, wrong Launcher references, component revocation, restart/new host identity, and the complete configuration-to-Fake-Provider business chain. The coordinator owns the end-to-end root fixture and full regression; verifier tests focus on graph consistency and cannot independently certify configuration or permission completeness.
+
+Healthy Fake assembly does not establish real DSH host integration or OS isolation. Real remote Session capabilities remain unknown unless a reliable query interface supplies evidence. UNKNOWN Operations and held reservations remain governed by existing recovery rules and are never automatically replayed because a new host was constructed.
+
+Implemented fixture: `tests/fixtures/runtime-host-harness.ts`; end-to-end tests: `tests/integration/runtime-host-pipeline.test.ts`, 17/17 passed. The positive scenario uses native configuration and data-only plugin schema/declaration, an actual root, a listening loopback Proxy, durable monitor jobs and actual HTTP Provider transport. It creates a new Plan/Attempt through Core/Launcher, consumes a Permit, records Usage Evidence and settles the existing Budget ledger. The missing-usage scenario preserves UNKNOWN/held funds and recovery does not resend. The complete suite passed838/838; no real model API or DSH Host was used.

@@ -1,0 +1,41 @@
+# Phase 03A-1A Independent Security Review
+
+日期：2026-11-06（Asia/Shanghai）。审查角色D只读检查功能代码和测试，不参与实现；本文件是其唯一编辑范围。完整测试执行、最终计数和兼容性比对由主Agent在阶段报告认证。
+
+## 审查范围
+
+核查公共Role/Context/Handoff严格Schema、既有AgentRegistry扩展、RolePermissionService、ContextSourceService、ContextAssembler、HandoffService、Migration009、实际Composition Root及HostAssemblyVerifier的引用关系，并检查新增测试场景。没有连接真实DSH、模型API或修改网络配置。
+
+## 架构与权限结论
+
+角色版本由现有AgentRegistry管理，使用原AgentStore/ExecutionKernel事务保存；没有第二套Provider、预算或事件系统。MODEL_GATEWAY和AGENT_ADAPTER是Backend映射，供应商名称没有进入Role领域判断。角色最大操作集合固定，配置只能缩小；Project/Task授权来自持久化Contract，不能由请求提供权限根。当前Role版本、批准活动Plan、Task归属、Attempt/head/generation和执行角色均检查，不能以空Attempt绕过既有执行head。
+
+源码读写路径比较规范真实路径，并校验已授权工具/Workspace。原Security Gate仍参与Role授权；Model路由调用既有ModelRegistry，Fallback只来自批准集合，高能力请求需要明确原因，余额来自同一BudgetService。这里是授权预检，不是一次性Security Permit，也不调用模型。真正执行仍须经过原Gateway/Adapter的门禁、预算预留和发送前Permit消费。
+
+## Context、来源和隔离
+
+普通register不能发布USER_REQUIREMENT、APPROVED_ARCHITECTURE或SECURITY_POLICY；这些使用受信本地管理接口。已存在的Plan/Task/Attempt/Operation/Evidence/Incident/Event/Budget资料保持原记录引用，不能用authored_content替换。Evidence实时检查文件完整性、撤销、有效期和所属项目/版本/Task/Attempt；信任从原evidenceSource派生，Hash正确不把Agent自报提升为系统观察事实。
+
+所有来源正文，包括README、源码、日志和批准需求，都通过DATA_ONLY通道；指令引用只绑定RoleContract版本及Hash。这里防止数据被结构上提升为system指令，不宣称能证明未来LLM绝对不受文本影响。敏感字段复用原脱敏逻辑，SECRET资料被装配器排除。
+
+Package绑定精确Role/Project/Plan/Task/Attempt/generation/workspace；当前校验重新检查来源版本/Hash及Role版本。历史Package可保留审计，但不能作为当前执行上下文。普通来源更新使旧引用失效，同身份/同版本不同正文冲突拒绝。必需原始需求、Plan/Task、安全约束不能因调用者省略而被移除；PM需要执行事实，Reviewer需要可追溯可信原始Evidence。
+
+预算使用UTF8_BYTES_UPPER_BOUND并计算角色指令、结构开销及整个实际Package。REUSED内容仍计入本次预算，不把估算当Usage。超预算必需资料不静默截断，而是CONTEXT_INCOMPLETE；当前验证拒绝该Package。增量Package严格限制相同Role版本、权限、Plan及执行scope，避免跨角色缓存泄漏。
+
+## Handoff和持久化
+
+只接受五类角色边；验证源/目标角色、目标Package、scope、当前版本/代际、权限、原始Artifact、deadline和既有预算。任务预期输出和requiredChecks不能被交接输入削弱。Builder→Reviewer需要原始证据，Reviewer→PM需要REVIEW_REPORT，PM升级需要原Incident及明确升级原因。保存VALIDATED契约不派发Session，不批准计划，不修改Task完成状态。
+
+Migration009仅保存角色版本和Context/Handoff引用快照，使用既有事务、receipt、外键、唯一性及append-only触发器。独立文件Hash检查确认001–008与开发前快照一致；旧838测试是否完整保留和最终全量结果以主Agent机器校验为准。实际root中新Role/Context/Handoff引用同一个AgentRegistry、ModelRegistry、Budget、Security、Kernel和Evidence，HostAssemblyVerifier新增对应关系检查。没有通过增加ContextAssembler占位掩盖AGENT_EXECUTION缺少的Adapter/Session组件。
+
+## 审查发现和处置
+
+发现EXECUTE_TESTS请求省略tool时会跳过allowed_tools判断。A已修复为必须明确提供已批准工具，并新增省略工具、未知工具及Role升级移除工具后的拒绝回归；独立复核确认源码不再允许省略tool取得测试执行授权。支持范围内本轮没有仍开放的P1发现。
+
+预算PROJECT scopeId一致性也作了检查：原BudgetService.createAccount已经要求scopeId等于projectId且无父账户，因此通过受信创建API不能产生该类错配；额外预检约束属于防御性强化，不将其报告为现存预算绕过。
+
+## 保留边界
+
+本系统信任本地管理接口和Composition Root。RoleContract注册、批准资料发布、Evidence可信Recorder及底层事务不能直接暴露为不可信Agent工具。本阶段没有Agent工具执行服务器或身份认证服务；角色权限与Context契约为下一阶段提供可执行的检查边界，并不隔离任意同进程恶意JavaScript。
+
+真实跨Agent派发、模型调用、Session交接、UNKNOWN核对及完整AGENT_EXECUTION装配仍在后续阶段。上下文验证不代表模型理解资料，静态Role路由不代表真实Provider能力验收，Fake集成不构成真实无人值守部署授权。

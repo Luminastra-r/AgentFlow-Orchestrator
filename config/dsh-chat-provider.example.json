@@ -1,0 +1,24 @@
+{
+  "providers": {
+    "agentflow": {
+      "api": "openai-completions",
+      "baseURL": "http://127.0.0.1:4200/v1",
+      "apiKeyEnv": "AGENTFLOW_GATEWAY_TOKEN",
+      "models": [
+        {
+          "id": "REPLACE_WITH_APPROVED_MODEL_ID"
+        }
+      ],
+      "compat": {
+        "maxTokensField": "max_tokens",
+        "supportsStore": false,
+        "supportsStrictMode": false,
+        "supportsUsageInStreaming": true
+      },
+      "retryPolicy": {
+        "mode": "normal",
+        "maxRetries": 0
+      }
+    }
+  }
+}

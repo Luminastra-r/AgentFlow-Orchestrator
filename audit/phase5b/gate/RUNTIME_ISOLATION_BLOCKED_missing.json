@@ -1,0 +1,7 @@
+{
+  "state": "RUNTIME_ISOLATION_BLOCKED",
+  "reason": "boundaryProof is required for a real DSH run",
+  "code": "BOUNDARY_PROOF_MISSING",
+  "pid": 6968,
+  "at": "2026-11-13T15:23:42.910Z"
+}

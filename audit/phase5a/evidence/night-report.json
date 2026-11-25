@@ -1,0 +1,251 @@
+{
+  "phase": "4D",
+  "state": "READY_FOR_HUMAN_ACCEPTANCE",
+  "reason": "formal acceptance reached",
+  "pid": 24020,
+  "dshVersion": "0.2.2-rc.1",
+  "hostScope": "VERIFIED",
+  "isolation": {
+    "confirmed": true,
+    "method": "WINDOWS_SEPARATE_USER_ACCOUNT",
+    "detail": "Windows separate user CodexSandboxOffline; phase4f root writable; user home, SSH, sandbox secrets, QuantWorkbench and the 4D/4E evidence root denied; DSH/Python runtime and system dependencies readable; host-project access residual risk disclosed; no production authentication; proof=D:\\agentflow-night-sandbox\\phase4f\\data\\boundary-proof.json"
+  },
+  "startedAt": "2026-11-12T13:16:19.534Z",
+  "endedAt": "2026-11-12T14:14:59.722Z",
+  "window": {
+    "timezone": "Asia/Shanghai",
+    "start": "22:00",
+    "end": "07:00"
+  },
+  "status": {
+    "active": false,
+    "running": false,
+    "paused": false,
+    "currentTaskId": null,
+    "activeTaskIds": [],
+    "maxConcurrentTasks": 1,
+    "readyTaskIds": [],
+    "completedTaskIds": [
+      "04d0987f-0af1-4e11-9f8c-1800831787af",
+      "f22791f2-b71d-455a-9e87-dc6e48859792"
+    ],
+    "blockedTaskIds": [],
+    "lastError": null,
+    "promptsIssued": 7,
+    "worktrees": [
+      {
+        "taskId": "04d0987f-0af1-4e11-9f8c-1800831787af",
+        "taskKey": "add-canonical-risk-metrics",
+        "attemptId": "5abfc40e-b72e-4b01-a001-eb29552cdddd",
+        "path": "D:\\agentflow-night-sandbox\\phase4f\\data\\worktrees\\add-canonical-risk-metrics",
+        "branch": "agentflow-task/add-canonical-risk-metrics/v5810029c",
+        "baseCommit": "62874a7bedbeb527ab47d61d1d80078063c5265c",
+        "commit": "80bd39e0cee31a40303c91ed4ea36efb0461397f"
+      },
+      {
+        "taskId": "f22791f2-b71d-455a-9e87-dc6e48859792",
+        "taskKey": "add-reporting-metrics-snapshot",
+        "attemptId": "a4f2b87c-0987-4ef3-808b-4fbb9a6c1047",
+        "path": "D:\\agentflow-night-sandbox\\phase4f\\data\\worktrees\\add-reporting-metrics-snapshot",
+        "branch": "agentflow-task/add-reporting-metrics-snapshot/v5810029c",
+        "baseCommit": "fdfd60fb4c486140c2098500f797a361d99eb1ba",
+        "commit": "151881efc6339686ca8392c12c1edd6936decb6b"
+      }
+    ],
+    "integration": {
+      "state": "ACCEPTED",
+      "integrationRoot": "D:\\agentflow-night-sandbox\\phase4f\\data\\integration",
+      "head": "51d7a3691df23f90d325565b5e50014b6feeb5cf",
+      "tree": "dda6422a4965b1ba0f905984292e6cad3c0cd741",
+      "mergedTaskKeys": [
+        "add-canonical-risk-metrics",
+        "add-reporting-metrics-snapshot"
+      ],
+      "gates": [],
+      "formalStatus": "READY_FOR_HUMAN_ACCEPTANCE",
+      "reasons": []
+    },
+    "executionWindows": [
+      {
+        "taskId": "04d0987f-0af1-4e11-9f8c-1800831787af",
+        "taskKey": "add-canonical-risk-metrics",
+        "startedAt": "2026-11-12T14:00:01.096Z",
+        "endedAt": "2026-11-12T14:06:05.521Z"
+      },
+      {
+        "taskId": "f22791f2-b71d-455a-9e87-dc6e48859792",
+        "taskKey": "add-reporting-metrics-snapshot",
+        "startedAt": "2026-11-12T14:06:06.004Z",
+        "endedAt": "2026-11-12T14:14:50.869Z"
+      }
+    ],
+    "parallelDegradations": [],
+    "repairsIssued": 1,
+    "humanActionsOpen": 0,
+    "planSwitchPending": false,
+    "cost": null,
+    "planning": {
+      "mode": "APPROVED_PLAN_REUSE",
+      "planReuses": 2,
+      "planningPasses": 0,
+      "pmInvocations": 0,
+      "plannerInvocations": 0
+    },
+    "progress": {
+      "evaluated": 1,
+      "noProgressDetected": 0,
+      "lastVerdict": "PROGRESSING"
+    },
+    "continuation": {
+      "rounds": 0,
+      "stalled": 0,
+      "lastStopReason": "end_turn"
+    },
+    "recovery": {
+      "automatic": 0,
+      "lastRefusal": null
+    }
+  },
+  "integration": {
+    "state": "ACCEPTED",
+    "integrationRoot": "D:\\agentflow-night-sandbox\\phase4f\\data\\integration",
+    "head": "51d7a3691df23f90d325565b5e50014b6feeb5cf",
+    "tree": "dda6422a4965b1ba0f905984292e6cad3c0cd741",
+    "mergedTaskKeys": [
+      "add-canonical-risk-metrics",
+      "add-reporting-metrics-snapshot"
+    ],
+    "gates": [],
+    "formalStatus": "READY_FOR_HUMAN_ACCEPTANCE",
+    "reasons": []
+  },
+  "formal": "READY_FOR_HUMAN_ACCEPTANCE",
+  "tasks": {
+    "total": 2,
+    "completed": 2,
+    "accepted": 2,
+    "ready": 0,
+    "running": 0,
+    "blocked": 0,
+    "keys": [
+      {
+        "key": "add-canonical-risk-metrics",
+        "status": "COMPLETED",
+        "accepted": true
+      },
+      {
+        "key": "add-reporting-metrics-snapshot",
+        "status": "COMPLETED",
+        "accepted": true
+      }
+    ]
+  },
+  "cost": {
+    "projectId": "0d0dda22-7c24-4b6a-8719-82a74357a6c6",
+    "planVersionId": "5810029c-03f6-4551-b750-36137070ba7a",
+    "generatedAt": "2026-11-12T14:14:59.721Z",
+    "tasks": {
+      "accepted": 2,
+      "submitted": 2,
+      "total": 2,
+      "acceptedKeys": [
+        "add-canonical-risk-metrics",
+        "add-reporting-metrics-snapshot"
+      ],
+      "delayedKeys": [],
+      "currentlyDelayedKeys": []
+    },
+    "milestones": [
+      {
+        "key": "M1",
+        "status": "ACCEPTED"
+      },
+      {
+        "key": "M2",
+        "status": "ACCEPTED"
+      },
+      {
+        "key": "INTEGRATION",
+        "status": "ACCEPTED"
+      }
+    ],
+    "acceptedOutcomes": [
+      {
+        "taskKey": "add-canonical-risk-metrics",
+        "acceptanceId": "0934d5b0-4b3a-4f00-9d35-9e6b6542da3c",
+        "commit": "80bd39e0cee31a40303c91ed4ea36efb0461397f",
+        "artifacts": [
+          "src/quant_core/metrics.py"
+        ]
+      },
+      {
+        "taskKey": "add-reporting-metrics-snapshot",
+        "acceptanceId": "9e207a8e-959c-4ba0-a6f6-4569830139ba",
+        "commit": "151881efc6339686ca8392c12c1edd6936decb6b",
+        "artifacts": [
+          "src/quant_core/reporting.py"
+        ]
+      }
+    ],
+    "cost": {
+      "status": "DEFINED",
+      "currency": "USD",
+      "actualUnits": 0,
+      "unknownUnits": 0,
+      "unsettledReservations": 0,
+      "simulated": true,
+      "costPerAcceptedDeliverable": 0,
+      "reworkCostUnits": 0,
+      "reworkCostRatio": null,
+      "roleActualUnits": {
+        "planner": 0,
+        "UNATTRIBUTED": 0,
+        "reviewer": 0,
+        "pm": 0
+      },
+      "taskActualUnits": {
+        "PLANNING": 0,
+        "add-canonical-risk-metrics": 0,
+        "add-reporting-metrics-snapshot": 0
+      },
+      "attemptActualUnits": {
+        "5abfc40e-b72e-4b01-a001-eb29552cdddd": 0,
+        "a4f2b87c-0987-4ef3-808b-4fbb9a6c1047": 0
+      },
+      "models": [
+        "modelscope/Qwen/Qwen3.8-27B",
+        "provider/[\"modelscope\",\"Qwen/Qwen3.8-27B\"]"
+      ]
+    },
+    "metrics": {
+      "acceptedTaskRate": 1,
+      "humanInterventionRate": 0,
+      "recoverySuccessRate": null,
+      "humanInterventions": 0,
+      "recovery": null
+    },
+    "windows": {
+      "policyId": null,
+      "policyHash": null,
+      "currentTier": null,
+      "starts": 0,
+      "discountStarts": 0,
+      "peakStarts": 0,
+      "urgentStarts": 0,
+      "deferred": 0,
+      "waiting": 0,
+      "blocked": 0,
+      "humanApprovals": 0,
+      "utilization": null,
+      "nextOffPeakAt": null
+    },
+    "repairs": {
+      "rounds": 1,
+      "reworkOperations": 2
+    },
+    "unknownOperationIds": [],
+    "humanActions": [],
+    "delivery": null
+  },
+  "markdown": "# Night Dev Report\n\nProject: 0d0dda22-7c24-4b6a-8719-82a74357a6c6\nPlanVersion: 5810029c-03f6-4551-b750-36137070ba7a\nGenerated: 2026-11-12T14:14:59.721Z\n\n## Delivery\n\nAccepted: 2/2 (submitted 2)\nAccepted Tasks: add-canonical-risk-metrics, add-reporting-metrics-snapshot\nMilestones: M1=ACCEPTED, M2=ACCEPTED, INTEGRATION=ACCEPTED\nIntegration: UNKNOWN\nFormal: UNKNOWN\nProject: UNKNOWN\n\n## Cost (SIMULATED CONTROLLED FAKE)\n\nStatus: DEFINED\nActual attributed units: 0\nUnknown units: 0\nUnsettled reservations: 0\nCost per Accepted Deliverable: 0\nRework cost: 0 (ratio UNDEFINED)\nRole actual units: planner=0, UNATTRIBUTED=0, reviewer=0, pm=0\nTask actual units: PLANNING=0, add-canonical-risk-metrics=0, add-reporting-metrics-snapshot=0\nModels: modelscope/Qwen/Qwen3.8-27B, provider/[\"modelscope\",\"Qwen/Qwen3.8-27B\"]\n\n## Price windows\n\nPolicy: none\nTier now: UNKNOWN\nStarts: 0 (discount 0, peak 0, urgent 0)\nDeferred: 0; waiting for verified price: 0; blocked by budget: 0\nDelayed Tasks: none\nCurrently Waiting For The Next Window: none\nNext discount window: UNKNOWN\n\n## Repairs and recovery\n\nRepair rounds: 1; rework operations: 2\nRecovery success rate: UNKNOWN\nAccepted Task rate: 1\nHuman intervention rate: 0\n\n## Unknown and human decisions\n\nUNKNOWN Operations: none\nHuman actions: none\n\n## Boundary\n\nAll costs are simulated from the Controlled Fake model and verified test price snapshots. This is not a real provider bill.\n"
+}

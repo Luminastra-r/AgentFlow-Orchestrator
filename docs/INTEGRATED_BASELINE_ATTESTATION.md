@@ -1,0 +1,7 @@
+# Integrated baseline attestation: status
+
+No formal integrated baseline has yet been attested. A plan-bound criterion coverage validator is being developed for stable task keys and check requirements; runtime evidence IDs are resolved only after execution. It does not establish file snapshot currentness, controlled execution, independent quiescence or acceptance. Existing historical CHECKS_PASSED is not formal Integration Acceptance.
+
+A valid future baseline must bind the approved coverage and contract, accepted Task ResultSets and authorized collector evidence to actual content-addressed snapshot bytes, deterministic checks, workspace fence and trusted supervisor. It must be revalidated without treating an external writer or process exit as proof of isolation. Inability to prove any prerequisite must stay UNKNOWN or INCOMPLETE.
+
+An experimental read-only observer now validates the approved coverage references before and after reading listed snapshot files and compares their bytes against the authorized collector's observed hashes. It rejects invalid paths, links, missing files and mismatched hashes. OBSERVED is only a point-in-time observation: the root is not yet bound to host policy or workspace fence, reading is not atomic against external writers, and matching bytes alone do not prove integration provenance. Independent review confirmed these limitations; neither the observer nor historical checks can issue formal acceptance.

@@ -1,0 +1,160 @@
+{
+  "providers": [
+    {
+      "id": "openai",
+      "kind": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "protocol": "responses",
+      "secret_ref": "env:OPENAI_API_KEY",
+      "capabilities": {
+        "streaming": true,
+        "streaming_usage": true,
+        "json_object": true,
+        "reasoning": true
+      }
+    },
+    {
+      "id": "deepseek",
+      "kind": "deepseek",
+      "base_url": "https://api.deepseek.com",
+      "protocol": "chat-completions",
+      "secret_ref": "env:DEEPSEEK_API_KEY",
+      "capabilities": {
+        "streaming": true,
+        "streaming_usage": true,
+        "json_object": true,
+        "reasoning": true
+      }
+    },
+    {
+      "id": "compatible",
+      "kind": "compatible",
+      "base_url": "https://your-approved-provider.example/v1",
+      "protocol": "chat-completions",
+      "secret_ref": "env:COMPATIBLE_API_KEY",
+      "capabilities": {
+        "streaming": true,
+        "streaming_usage": true,
+        "json_object": true,
+        "reasoning": true
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "model_profile_id": "low-cost",
+      "provider_id": "deepseek",
+      "display_name": "low-cost",
+      "model_alias": "low-cost",
+      "provider_model_id": "REPLACE_WITH_CONFIRMED_API_MODEL_ID",
+      "api_protocol": "chat-completions",
+      "capabilities": {
+        "streaming": true,
+        "streaming_usage": true,
+        "json_object": true,
+        "reasoning": true
+      },
+      "pricing_profile_id": "admin-pricing-profile",
+      "enabled": false,
+      "quality_rank": 1,
+      "timeout_policy": {
+        "max_ms": 60000
+      },
+      "retry_policy": {
+        "max_attempts": 1
+      }
+    },
+    {
+      "model_profile_id": "high-capability",
+      "provider_id": "openai",
+      "display_name": "high-capability",
+      "model_alias": "high-capability",
+      "provider_model_id": "REPLACE_WITH_CONFIRMED_API_MODEL_ID",
+      "api_protocol": "responses",
+      "capabilities": {
+        "streaming": true,
+        "streaming_usage": true,
+        "json_object": true,
+        "reasoning": true
+      },
+      "pricing_profile_id": "admin-pricing-profile",
+      "enabled": false,
+      "quality_rank": 2,
+      "timeout_policy": {
+        "max_ms": 60000
+      },
+      "retry_policy": {
+        "max_attempts": 1
+      }
+    },
+    {
+      "model_profile_id": "execution",
+      "provider_id": "deepseek",
+      "display_name": "execution",
+      "model_alias": "execution",
+      "provider_model_id": "REPLACE_WITH_CONFIRMED_API_MODEL_ID",
+      "api_protocol": "chat-completions",
+      "capabilities": {
+        "streaming": true,
+        "streaming_usage": true,
+        "json_object": true,
+        "reasoning": true
+      },
+      "pricing_profile_id": "admin-pricing-profile",
+      "enabled": false,
+      "quality_rank": 1,
+      "timeout_policy": {
+        "max_ms": 60000
+      },
+      "retry_policy": {
+        "max_attempts": 1
+      }
+    }
+  ],
+  "routes": [
+    {
+      "role_id": "project-manager",
+      "model_profile_id": "low-cost",
+      "policy": "FIXED_MODEL",
+      "fallback": {
+        "allowed": false,
+        "profiles": [],
+        "requires_confirmation": true,
+        "reduced_confidence": true
+      }
+    },
+    {
+      "role_id": "planner",
+      "model_profile_id": "high-capability",
+      "policy": "FIXED_MODEL",
+      "fallback": {
+        "allowed": false,
+        "profiles": [],
+        "requires_confirmation": true,
+        "reduced_confidence": true
+      }
+    },
+    {
+      "role_id": "builder",
+      "model_profile_id": "execution",
+      "policy": "FIXED_MODEL",
+      "fallback": {
+        "allowed": false,
+        "profiles": [],
+        "requires_confirmation": true,
+        "reduced_confidence": true
+      }
+    },
+    {
+      "role_id": "reviewer",
+      "model_profile_id": "high-capability",
+      "policy": "FIXED_MODEL",
+      "fallback": {
+        "allowed": false,
+        "profiles": [],
+        "requires_confirmation": true,
+        "reduced_confidence": true
+      }
+    }
+  ]
+}

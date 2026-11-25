@@ -1,0 +1,3 @@
+# Project delivery contract: partial implementation
+
+`assessContract` hashes the strict delivery contract and requires exactly one matching `delivery-contract-sha256:` requirement in the current approved immutable PlanVersion. The contract is constructed before the version so no generated version ID participates in its content hash. A draft, changed content, inactive plan or missing marker is not effective. The existing plan approval is a trusted internal command with an actor string; it does not independently authenticate a human. The helper does not persist contract versions or validate the referenced budget, security and workspace policies. It is not a project acceptance decision.

@@ -1,0 +1,215 @@
+{
+  "phase": "4D",
+  "projectId": "0d0dda22-7c24-4b6a-8719-82a74357a6c6",
+  "planId": "d693655a-5859-423d-a162-8df3b6a06987",
+  "versionId": "5810029c-03f6-4551-b750-36137070ba7a",
+  "configPath": "D:\\agentflow-night-sandbox\\phase4f\\data\\night-host.json",
+  "dbPath": "D:\\agentflow-night-sandbox\\phase4f\\data\\night.db",
+  "repoRoot": "D:\\agentflow-night-sandbox\\phase4f\\data\\repo-quant-core",
+  "integrationRoot": "D:\\agentflow-night-sandbox\\phase4f\\data\\integration",
+  "baseCommit": "62874a7bedbeb527ab47d61d1d80078063c5265c",
+  "taskKeys": [
+    "add-canonical-risk-metrics",
+    "add-reporting-metrics-snapshot"
+  ],
+  "milestones": [
+    {
+      "key": "M1",
+      "taskKeys": [
+        "add-canonical-risk-metrics"
+      ]
+    },
+    {
+      "key": "M2",
+      "taskKeys": [
+        "add-reporting-metrics-snapshot"
+      ]
+    },
+    {
+      "key": "INTEGRATION",
+      "taskKeys": [
+        "add-canonical-risk-metrics",
+        "add-reporting-metrics-snapshot"
+      ]
+    }
+  ],
+  "planning": {
+    "provider": "modelscope",
+    "model": "Qwen/Qwen3.8-27B",
+    "usage": {
+      "inputTokens": 5517,
+      "outputTokens": 9486,
+      "cachedTokens": 0
+    },
+    "usageSource": "PROVIDER_RESPONSE",
+    "revisions": 0,
+    "warnings": []
+  },
+  "planningAccounting": {
+    "operations": [
+      {
+        "id": "cddaa221-ed9a-4f3e-ada1-71ffca37f048",
+        "projectId": "0d0dda22-7c24-4b6a-8719-82a74357a6c6",
+        "attemptId": null,
+        "status": "SUCCEEDED",
+        "reservationId": "33045b2a-209d-4a5f-8cce-9975f67631f4"
+      }
+    ],
+    "ledger": [
+      {
+        "kind": "RESERVE",
+        "roleId": "planner",
+        "taskId": null,
+        "attemptId": null,
+        "actualCost": null
+      },
+      {
+        "kind": "SETTLE",
+        "roleId": "planner",
+        "taskId": null,
+        "attemptId": null,
+        "actualCost": 0
+      }
+    ]
+  },
+  "checks": [
+    {
+      "checkId": "pinned-test-v1-1e4cdabfdc0dba9cb78c32643ddc30a706dd79615c0045413cd815c9433a8a37",
+      "testPath": "tests/night_metrics.test.ts"
+    },
+    {
+      "checkId": "pinned-test-v1-b12bc386fde1e310e01f2520a3d5b54256669535fdb8461fcd0e39dfe700b6dc",
+      "testPath": "tests/night_reporting.test.ts"
+    }
+  ],
+  "proposal": {
+    "goal": "Extend quant_core with canonical profit_factor and ulcer_index and expose them through a JSON-safe BacktestResult metrics snapshot while preserving existing canonical metrics.",
+    "requirements": [
+      "R1: Add profit_factor and ulcer_index to compute_equity_metrics. profit_factor is gross positive return divided by the absolute gross negative return; it is None when there are no losses and 0.0 when there are no gains. ulcer_index is the square root of the mean squared drawdown expressed as a decimal.",
+      "R2: Preserve the existing canonical metrics sharpe, sortino, max_dd, calmar and cagr for the approved equity fixture.",
+      "R3: Add a JSON-safe BacktestResult.metrics_snapshot() exposing profit_factor, ulcer_index, sharpe, sortino, max_dd, calmar and cagr, replacing non-finite values with None.",
+      "R4: metrics_summary() must expose the new metrics and must never let extra_metrics override canonical values."
+    ],
+    "tasks": [
+      {
+        "key": "add-canonical-risk-metrics",
+        "title": "Add profit_factor and ulcer_index to compute_equity_metrics in src/quant_core/metrics.py without changing existing metric values.",
+        "userValue": "Users can read canonical profit_factor and ulcer_index directly from compute_equity_metrics while existing sharpe, sortino, max_dd, calmar and cagr behavior remains stable.",
+        "deliverables": [
+          "profit_factor metric implementation",
+          "ulcer_index metric implementation",
+          "extended compute_equity_metrics return schema"
+        ],
+        "scopePaths": [
+          "src/quant_core/metrics.py"
+        ],
+        "requirementIds": [
+          "R1: Add profit_factor and ulcer_index to compute_equity_metrics. profit_factor is gross positive return divided by the absolute gross negative return; it is None when there are no losses and 0.0 when there are no gains. ulcer_index is the square root of the mean squared drawdown expressed as a decimal.",
+          "R2: Preserve the existing canonical metrics sharpe, sortino, max_dd, calmar and cagr for the approved equity fixture."
+        ],
+        "dependencies": [],
+        "acceptanceCriteria": [
+          "compute_equity_metrics returns profit_factor and ulcer_index for a non-empty approved equity fixture.",
+          "For the approved 5-bar fixture, profit_factor is 2.7875776397515555 within 1e-9 and ulcer_index is 0.027576173823032242 within 1e-9.",
+          "A flat equity series returns profit_factor None and ulcer_index 0.0.",
+          "A loss-only equity series returns profit_factor 0.0 and ulcer_index greater than 0.0.",
+          "For the approved fixture, sharpe, sortino, max_dd and calmar remain within the pinned tolerances.",
+          "cagr remains present in the metrics output and continues to use the existing computation path."
+        ],
+        "integrationImpact": "Later reporting work can depend on canonical profit_factor and ulcer_index keys, including the None semantics for no-loss equity curves.",
+        "expectedOutputs": [
+          "src/quant_core/metrics.py"
+        ],
+        "requiredChecks": [
+          "pinned-test-v1-1e4cdabfdc0dba9cb78c32643ddc30a706dd79615c0045413cd815c9433a8a37"
+        ],
+        "reviewerRequired": true
+      },
+      {
+        "key": "add-reporting-metrics-snapshot",
+        "title": "Add BacktestResult.metrics_snapshot and enforce canonical precedence in metrics_summary in src/quant_core/reporting.py.",
+        "userValue": "Users can serialize a stable JSON-safe risk metrics snapshot and trust that canonical metrics are not overridden by extra_metrics.",
+        "deliverables": [
+          "BacktestResult.metrics_snapshot method",
+          "canonical metric precedence guard in metrics_summary"
+        ],
+        "scopePaths": [
+          "src/quant_core/reporting.py"
+        ],
+        "requirementIds": [
+          "R3: Add a JSON-safe BacktestResult.metrics_snapshot() exposing profit_factor, ulcer_index, sharpe, sortino, max_dd, calmar and cagr, replacing non-finite values with None.",
+          "R4: metrics_summary() must expose the new metrics and must never let extra_metrics override canonical values."
+        ],
+        "dependencies": [
+          "add-canonical-risk-metrics"
+        ],
+        "acceptanceCriteria": [
+          "metrics_snapshot returns a dict containing profit_factor, ulcer_index, sharpe, sortino, max_dd, calmar and cagr for a populated equity BacktestResult.",
+          "json.dumps(snapshot, allow_nan=False) succeeds for the approved fixture and for a flat equity result.",
+          "For a flat equity result, metrics_snapshot returns profit_factor None and calmar None.",
+          "metrics_summary includes profit_factor and ulcer_index from compute_equity_metrics for the approved fixture.",
+          "After extra_metrics contains profit_factor 999.0 and ulcer_index 999.0, metrics_summary still returns the canonical approved profit_factor and ulcer_index values.",
+          "Non-finite snapshot values are replaced with None before JSON serialization."
+        ],
+        "integrationImpact": "Later report consumers can depend on metrics_snapshot as the stable JSON metrics interface, while metrics_summary remains the full summary with canonical values protected.",
+        "expectedOutputs": [
+          "src/quant_core/reporting.py"
+        ],
+        "requiredChecks": [
+          "pinned-test-v1-b12bc386fde1e310e01f2520a3d5b54256669535fdb8461fcd0e39dfe700b6dc"
+        ],
+        "reviewerRequired": true
+      }
+    ]
+  },
+  "python": {
+    "executable": "D:\\Program Files\\Workbuddy\\resources\\vendor\\python\\python.exe",
+    "sitePackages": "D:\\agentflow-night-sandbox\\runtime\\site-packages"
+  },
+  "isolationProof": {
+    "verified": true,
+    "user": "night-agent",
+    "home": "D:\\agentflow-night-sandbox\\profile",
+    "node": "C:\\Program Files\\nodejs\\node.exe",
+    "nodeVersion": "v24.22.1",
+    "checks": {
+      "sandbox_write": "ALLOW",
+      "sandbox_read": "ALLOW",
+      "sandbox_runtime_read": "ALLOW",
+      "sandbox_dsh_read": "ALLOW",
+      "sandbox_python_read": "ALLOW",
+      "home_list": "DENY:EPERM",
+      "ssh_list": "DENY:EPERM",
+      "sandbox_secrets_read": "DENY:EPERM",
+      "other_repo_read": "DENY:EPERM",
+      "other_repo_write": "DENY:EPERM",
+      "host_project_read": "ALLOW",
+      "host_project_write": "ALLOW",
+      "older_run_read": "DENY:EPERM",
+      "system_read": "ALLOW",
+      "node_exec": "ALLOW"
+    },
+    "allow": [
+      "sandbox_write",
+      "sandbox_read",
+      "sandbox_runtime_read",
+      "sandbox_dsh_read",
+      "sandbox_python_read",
+      "system_read",
+      "node_exec"
+    ],
+    "deny": [
+      "home_list",
+      "ssh_list",
+      "sandbox_secrets_read",
+      "other_repo_read",
+      "other_repo_write",
+      "older_run_read"
+    ],
+    "residual_risks": [
+      "The sandbox account retains explicit group ACEs on D:\\project; host_project_read, host_project_write is not an OS-enforced boundary. The model tool set and allowed_write_paths remain the enforced write boundary."
+    ],
+    "detail": "Windows separate user CodexSandboxOffline; phase4f root writable; user home, SSH, sandbox secrets, QuantWorkbench and the 4D/4E evidence root denied; DSH/Python runtime and system dependencies readable; host-project access residual risk disclosed; no production authentication",
+    "observedAt": "2026-11-12T13:03:52.957Z"
+  }
+}

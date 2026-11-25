@@ -1,0 +1,7 @@
+﻿Phase 5B safe-port concurrency stress
+Command: node --test --test-concurrency=3 egress-gateway model-gateway phase3b2a-continuation
+Rounds: 10
+Result: 10/10 rounds, 92/92 tests pass each, 12-13s per round
+Root cause: Windows dynamic port range 1024-15000 intersects fetch bad-port list; listen(0) could pick a blocked port.
+Fix: listenOnSafePort in proxy, egress gateway and test servers.
+Evidence: audit/phase5b/5B-E6_FLAKE_ROOT_CAUSE.md

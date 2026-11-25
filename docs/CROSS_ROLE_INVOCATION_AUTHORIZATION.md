@@ -1,0 +1,13 @@
+# Cross-role invocation authorization
+
+Phase03A-1B.1 implements option B. The original TaskAttempt remains the execution anchor owned by Builder; its assignedRole is never rewritten. ATOMIC_V1 model invocations let PM, Planner and Reviewer perform their own granted read/coordination/planning/review actions against that task. The sharing of an execution anchor does not share Builder file or tool permissions.
+
+RoleInvocationAuthorization requires READ_PROJECT_CONTEXT plus the actual role action: PM REQUEST_REPLAN, Planner PROPOSE_PLAN, Reviewer REVIEW_MILESTONE, Builder SUBMIT_TASK_RESULT. The existing RolePermissionService still enforces the current approved plan, generation, scope, latest immutable Role Contract, explicit roots/tools and Security Gate. Agent execution additionally requires Builder ownership, actual workspace write permission and the negotiated Fake-only Context protocol. Non-Builder Agent remote execution is still unsupported.
+
+Operation preparation derives executionRoleId, roleContractId and invocationId from the immutable original command receipt, not arbitrary caller role labels. Existing Operation identity triggers protect these additional immutable JSON fields. Legacy calls without ATOMIC_V1 keep their original Attempt-owner equality check. A protocol flag cannot grant a privilege: every new invocation still passes the persisted Role Contract and operation-attribution validation.
+
+Model Gateway routing selects the actual execution role/profile. Operation-level attribution supplies role budgets, original ledger entries, ModelJournal and Permit security decisions; the original Attempt/project/task cost attribution remains available. UNKNOWN usage retains the original hold. Model transport consumes the existing Permit and repeats current-role/context checks before sending. No parallel Ledger, Role Registry, Task lifecycle or Acceptance engine is introduced.
+
+ATOMIC_V1 claim, Handoff-to-invocation binding, PREPARED Operation, original reservation/journal or Agent dispatch association and reference-only dispatch intent are committed in one SQLite transaction. Network calls occur afterward. PREPARED with dispatchCount zero can resume using the exact original identity and request fingerprint. DISPATCHING/UNKNOWN is inspected/reconciled, never implicitly replayed. Legacy claimed-only records remain inspection-only for compatibility.
+
+Compatibility is explicit: all existing clients retain legacy semantics unless they request the stronger ATOMIC_V1 contract. The new cross-role closure and recovery tests use ATOMIC_V1. This does not change the meaning of previously persisted receipts or pretend that old claim-only records have a durable prepared request.

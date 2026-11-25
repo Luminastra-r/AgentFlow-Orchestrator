@@ -1,0 +1,7 @@
+# Proxy Fail Closed
+
+Within AgentFlow, the original credential-bound Proxy rejects missing/unknown/revoked/expired identity, unauthorized model/profile and unknown Provider. Budget reservation and security admission run before dispatch. The existing ModelRegistry fallback policy remains explicit; source inventory marks fallback configuration for review. The scanner does not edit a DSH fallback setting or install a replacement config.
+
+New integration tests use the real patched pi-ai SDK, ModelMeteringProxy, ModelGateway, HttpModelProvider, OperationService, Evidence and BudgetService against loopback-only Fake Provider. The Proxy is actually stopped; an SDK call fails without another upstream request. After Proxy restart, a security-invalid runtime still fails before a new paid Operation. Revoked credentials are rejected before any upstream call. UNKNOWN usage remains UNKNOWN and its budget hold survives Operation recovery; no non-idempotent request is replayed.
+
+The host supplies short-lived Proxy/Adapter/Session health observations. An expired/negative observation blocks new controlled calls; a positive heartbeat does not rehabilitate an invalid assessment. Reassess first. This phase does not yet actively probe a real Proxy or enumerate real sessions in an autonomous monitor. The Proxy cannot prevent arbitrary third-party code from creating a direct socket. Real DSH fallback and OS fail-closed behavior remain NOT_VERIFIED and PARTIAL.

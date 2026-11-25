@@ -1,0 +1,3 @@
+# Goal map and fog projection: partial implementation
+
+The read-only goalMap projects the active plan's requirements, tasks, milestone links, task dependencies and task evidence references as JSON or text. It does not write business state. A task with historical accepted gate and intact evidence is UNKNOWN rather than VERIFIED because the evidence blob alone cannot prove current workspace bytes. Invalid or missing accepted artifact evidence is STALE. Project and milestone delivery remain UNKNOWN; no overall value percentage is calculated. Current-version, criterion-level coverage and formal project acceptance remain outstanding.

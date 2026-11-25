@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.npm-cache/
+.test-data/
+.screenshots/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db.evidence/
+/__token-probe.txt
+
+# local agentflow runtime state
+.workbuddy/
+agentflow.config.json
+.agentflow/

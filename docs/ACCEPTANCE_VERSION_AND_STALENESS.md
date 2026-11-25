@@ -1,0 +1,5 @@
+# Acceptance version and staleness: current boundary
+
+Original Task Acceptance and Gate records are retained as historical facts. Trace and map read the active PlanVersion and current execution head; old plan results are not adopted into the new plan. EvidenceService.inspect verifies the evidence blob, not that the original workspace file still has those bytes. The projection therefore cannot claim current task verification merely because a historic gate passed. It marks missing or invalid accepted evidence STALE and otherwise leaves current artifact validity UNKNOWN.
+
+Historical integration observations bind selected file and Task fingerprints at check time, but no complete dependency closure, workspace lock or independently verified runtime environment exists. They are not current effective integration acceptance. Milestone and Project gap records are INCOMPLETE. Propagated staleness and positive current acceptance remain to be implemented with explicit criterion and dependency bindings.

@@ -1,0 +1,26 @@
+# Agent Session Recovery
+
+Role invocation reuses AgentOrchestrator Session creation, binding, resume, close, cancellation and recovery. A Session is a transport resource, a Task Attempt is a business execution identity, and an external Operation is an independently fenced side effect. Their lifecycles remain distinct.
+
+Invocation metadata is an immutable command receipt in the existing database. Session creation uses the stable Invocation command key. After restart, queries recover the same Session, Agent dispatch and Operation associations. An unresolved creation intent cannot silently create another external Session. An unresolved dispatch cannot become a fresh prompt just because a process restarted.
+
+The existing Operation recovery turns expired dispatch/reconciliation leases into UNKNOWN and keeps uncertain budget reservations. Agent recovery marks incomplete create/resume/close transitions UNKNOWN and retains prompt and cancellation uncertainty. Recovery does not automatically resend. `HandoffDeliveryService.recover()` delegates to this implementation; it does not claim an independent remote audit.
+
+Before new execution, the current Role version, approved PlanVersion, execution head/generation, Context source/package hashes, scope, expiry and Host authorization are checked again. A stale Context cannot authorize a new submission. An already claimed Invocation remains a historical fact; querying it does not upgrade it to a current execution grant.
+
+ACP capabilities are the adapter's declared capabilities, not the capabilities of a more capable Fake server. Existing session resume restores supported history only. It cannot recover a lost prompt outcome or model billing. Session query, target Task query, remote cancellation confirmation and billing query are separate capabilities. Unsupported or failed recovery retains UNKNOWN/MANUAL_REVIEW. A successful close is protocol evidence, not real OS process-isolation proof.
+
+`checkpoint` returns references to original Project/Plan/Task/Attempt/generation, Invocation, Session, Context Package, outstanding Operations and Evidence. The last confirmed Operation status is labelled as such; it is not a remote Agent checkpoint or a scheduler. No Night Dev or price-window mechanism is implemented.
+
+Old generation results and Evidence keep their original ownership. They cannot complete the current generation. Cancellation intent, delayed success and acceptance remain separate facts; no cancellation request alone proves an external Agent stopped.
+
+New Phase 03A-1B crash tests run the real Invocation application service and actual ACP client in an independent child process against a file SQLite database. Test-only wrappers exit the process before the claim, immediately after the claim, after a remote tool notification but before local transport acknowledgement, after durable transport outcome, and after Artifact Evidence collection before Gate submission. A fresh process then recovers with expired Context and confirms no new Session/Operation or Gate success. A claim made before any confirmed Operation remains conservatively unresolved; these tests prove duplicate prevention, not automatic successful continuation or recovery of unknown remote billing.
+
+The test fixture prepares the Session and binds/starts the Attempt before assembling the immutable Context Package. The child attaches its independent Fake peer to that persisted Session through supported session resume before the crash injection. It does not create a replacement Session or change the stored execution epoch. This is a Fake-peer test binding, not proof that a real DSH process can resume an unknown in-flight prompt.
+
+`role-invocation-recovery.test.ts` contains five independent process-exit cases (exit codes 61–65). The cases verify whether the Invocation claim committed, the exact Package ID/hash received by the peer after dispatch, original Attempt/Plan ownership, dispatch count one, actual Artifact bytes after evidence collection, unchanged claim after recovery, no Gate completion, and SQLite foreign-key/integrity checks. The case named `after-ack` exits after the original Operation's durable SUCCEEDED outcome: standard ACP only returns the prompt response after it settles. It does not simulate a separate early target-acceptance ACK. The `accepted-before-ack` case observes an actual tool notification while the local Operation is still DISPATCHING; after lease expiry recovery retains UNKNOWN.
+
+The file database is upgraded by the existing fixture and no new Migration is required. These tests do not prove every crash window can automatically continue to a successful Task. In particular, an Invocation claimed before its external Operation was created remains inspectable and is not automatically replayed, and persisted Evidence before a crash is not automatically committed as Task completion on restart.
+
+
+Phase03A-1B.1 extension: [cross-role contract](CROSS_ROLE_INVOCATION_AUTHORIZATION.md), [atomic recovery](HANDOFF_DISPATCH_RECOVERY.md) and [final closure report](PHASE_03A_1B_1_REPORT.md) describe the explicit ATOMIC_V1 path. The preceding03A-1B limitations remain historical/legacy behavior; they are not a claim that ATOMIC_V1 changes Attempt Owner or permits arbitrary Agent roles.

@@ -1,0 +1,6 @@
+﻿9a43b59 test(cost): align night report assertion with persisted provenance
+1fa7f1a fix(runtime): attribute builder costs, derive delivery facts and remove bad-port flake
+a3b995f feat(trust): classify Reviewer provenance and require signed plan approval
+f41688f fix(host): add durable single-owner lease and harden Creating/block ownership
+7f64579 fix(security): close P0 host-project write boundary and gate real DSH on proof
+6979e09 chore(baseline): import Phase 5A audited working tree

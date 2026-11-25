@@ -1,0 +1,9 @@
+# Append-only budget corrections
+
+Original Ledger / Reservation rows are never overwritten. `budget_adjustments` is an append-only correction journal linked to the original Operation/reservation, not an alternative account or settlement ledger. Existing BudgetService.balanceIn sums original settled costs plus signed corrections across the same accountIds and currency. Reservation overruns use the corrected total; original overrun evidence remains in history.
+
+BudgetService.adjust(reservationId,expectedCost,actualCost,evidenceId,reason,key) runs in the same SQLite transaction mechanism as reservations/settlements. It requires an already-settled reservation and matching valid HUMAN_CONFIRMATION or PROVIDER_CONFIRMATION BUDGET_ADJUSTMENT Evidence. Proof binds reservation, currency, corrected integer amount and reason. expectedCost is CAS against original cost plus all prior adjustments. Signed delta uses BigInt subtraction and safe integer storage. Final corrected cost must be nonnegative; there is no implicit FX.
+
+Repeated command key returns the same correction. A stale expectedCost is rejected. Corrections change account spend and budget eligibility, but never erase original token counts or historical SETTLE rows. UNKNOWN Usage must first be confirmed and settled; adjust cannot silently release an unknown charge.
+
+CLI `model-adjust <db> <json>` requires reservationId, expectedCost, actualCost, actor, reason, key. It creates scoped human proof and calls the same BudgetService; `model-adjustments <db>` lists history. These are trusted local admin commands; protect the database/evidence ACL. `model-confirm-usage` first resolves an unknown bill using final token counts and the locked price. Concurrency uses BEGIN IMMEDIATE plus expectedCost / command receipt, not a memory lock.

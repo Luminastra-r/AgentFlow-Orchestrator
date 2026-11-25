@@ -1,0 +1,15 @@
+# ADR0015 — Cross-role operation authority and atomic dispatch preparation
+
+2026-11-07. Phase03A-1B.1, bounded local Fake execution.
+
+Choose the existing domain's single Builder Attempt plus separately authorized Role Invocations/Operations. A review does not create another competing execution head or relabel the Builder. New optional immutable Operation fields bind invocationId, roleContractId and executionRoleId. They are derived from the durable invocation claim and validated Role/Context scope. Model calls require request ID equal to invocation ID, one Operation per invocation, approved profile intersection and matching actual role. Budget ROLE accounts, ledger attribution, security policy and Permit checks use that actual Operation role. Legacy operations fall back to their immutable Attempt owner.
+
+The explicit ATOMIC_V1 dispatch protocol distinguishes the new application path from the previous inspection-only claim semantics. Keeping that compatibility path preserves all original938 assertions, including historical crash-window expectations; legacy calls still cannot delegate their owner's privileges. ATOMIC_V1 is not permission to bypass RolePermission, Context or Host checks.
+
+The existing SQLite transaction now commits invocation claim, Handoff association, original PREPARED Operation, Budget reservation and reference-only dispatch intent together. No external call runs in that transaction. Permit issuance joins the later dispatch-begin transaction before DISPATCHING; the unchanged permit uniqueness and one-use consumption rules apply. PREPARED work therefore has no old Permit to reuse. A crash after dispatch-begin remains potentially sent and follows UNKNOWN reconciliation rather than automatic replay.
+
+Existing command_receipts and JSON-backed operations can represent these immutable associations; operation_identity already prevents changing any added identity field. Migration001–009 remain byte-identical and no010 is introduced. Application preparation validates the referenced records before inserting the operation. This is the trusted local control plane, not protection against malicious database administrators or same-process code.
+
+Current ResultSet references are append-only Evidence, not a second acceptance engine. They select verified artifacts/manifest/tests for one bounded repair while preserving all historical bytes, operations, unknown effects and costs. The original ExecutionGate checks review evidence for the current snapshot and retains the sole authority to complete a Task. A provider verdict is review input; it cannot stand in for deterministic tests or activate a PlanVersion.
+
+ACP remains Builder-only under the previously negotiated Fake protocol. Session resume for a PREPARED operation requires proof of zero dispatch and no received prompt events; it restores the original never-sent mapping, not a lost in-flight request. Real DSH, model billing, remote exactly-once, arbitrary tool isolation, business-task selection, project acceptance and Night Dev remain outside this decision.

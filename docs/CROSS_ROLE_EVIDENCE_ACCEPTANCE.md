@@ -1,0 +1,15 @@
+# Cross-role Evidence and Task acceptance
+
+Phase03A-1B.1 uses the original EvidenceStore and ExecutionGate. The owning Builder Attempt is unchanged. A successful Builder dispatch supplies authorized file bytes and manifest through AgentOrchestrator; a deterministic local test subprocess verifies the Fake artifact and records its exit status against the current snapshot.
+
+CrossRoleResultSets publishes an immutable ROLE_RESULT_SET reference receipt, containing artifact IDs, manifest ID, test evidence IDs, snapshot digest, generation and parent result-set reference. Original bytes and historical tests remain intact. The parent claim is atomic and unique; only one explicitly PM-authorized repair revision is allowed. The Gate selects these explicit current outputs and checks their bytes; every original Operation and budget reservation is still inspected. Superseding a result cannot hide UNKNOWN effects or costs.
+
+Reviewer model responses are obtained through the real ModelGateway/HTTP adapter against a local Fake Provider. The invocation service records ROLE_MODEL_RESPONSE with Provider provenance and exact operation/invocation identity. The trusted parser accepts a versioned structure consisting of verdict, findings, result_set_id and snapshot_digest. It requires the exact result set in the immutable Reviewer Context, actual Reviewer Operation success and corresponding Provider response. A single Reviewer invocation has one immutable review-target receipt. Caller-supplied summaries and arbitrary evidence labels do not qualify.
+
+The original Gate independently checks current review evidence. REQUEST_CHANGES prevents completion. An old PASS cannot approve new outputs even if both old and new result sets were present in the Reviewer Context: the Provider response must name the exact result-set ID and digest. PASS only satisfies the review condition; all artifact, test, manifest, quiescence, plan/generation and settled-cost requirements still apply.
+
+The complete test chain is PM consultation, PM→Planner, Planner→Builder, Builder→Reviewer REQUEST_CHANGES, Reviewer→PM, PM→Builder repair, Builder→Reviewer PASS, Reviewer→PM, then explicit original Gate evaluation. It uses composeRuntimeHost and its actual AGENT_EXECUTION_FAKE_VERIFIED graph. No database success-state injection is used. Reviewer and PM retain their read-only/coordinator permissions; no PlanVersion is approved or activated by their output.
+
+These are local Fake protocol and deterministic artifact tests, not real LLM quality, real DSH process isolation, milestone acceptance or project delivery. Trusted local recorder/collector capabilities are not exposed as untrusted Agent tools.
+
+Each ResultSet also references a fresh current-operation quiescence receipt, issued only after its actual dispatch Session is confirmed CLOSED. It binds the dispatch, local/external Session and Operation. Historical stopped logs cannot satisfy a newer unknown Session; the Gate uses currentQuiescent from the current ResultSet verification.

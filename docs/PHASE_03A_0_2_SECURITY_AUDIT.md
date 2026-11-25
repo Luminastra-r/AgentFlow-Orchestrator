@@ -1,0 +1,42 @@
+# Phase 03A-0.2 Independent Security Review
+
+审查日期：2026-11-05（Asia/Shanghai）。本报告由独立只读审查角色完成；审查者未修改功能代码、公共接口、Migration或测试断言。上一轮D的持续审查因会话额度中断，后续由独立复审角色接续。下面的复审结论基于实际源码，不把上一轮未完成的复审记为通过。
+
+## 结论和边界
+
+当前受支持的MODEL_ONLY、数据型配置和本地Fake Host路径中，本次发现的放行缺口已经由主Agent修复，源码复审未发现仍开放的P1问题。完整回归结果、测试计数及运行证据由主Agent在最终阶段报告记录；本报告不代替最终测试验收。
+
+真实DSH Host、任意插件业务配置的能力提取、动态JS配置、Agent执行模式的完整Context装配、真实远端Session和OS网络强制隔离仍未证明。静态声明一致性、Fake HTTP请求成功、实际对象图VERIFIED，均不能提升这些边界的状态。最终阶段应保持PARTIAL，不应宣称真实无人值守部署就绪。
+
+## 本轮审查发现及修复复核
+
+| 发现 | 修复及复核依据 |
+| --- | --- |
+| 禁用的同名插件配置出现在活动配置之前，可使按名称查找验证错误配置；命名的group也可遮蔽叶子 | `runtime-host.ts`的findConfig与解析器活动遍历一致，跳过disabled行，对group递归后继续，只返回活动叶子；新增禁用行和group遮蔽回归 |
+| 仅验证显式capabilities，任意额外业务配置字段可被宽松Schema隐藏 | 实际root只对已建模的capabilities字段作完整性证明；其他配置字段产生PLUGIN_EFFECTIVE_CONFIGURATION_SEMANTICS_UNKNOWN，权限项保持UNKNOWN。宽松Schema不能证明权限语义 |
+| 付费AGENT_DISPATCH被优先归类为PAID_OPERATION，可能越过MODEL_ONLY的Agent边界限制 | 持久化入口按operationType优先归类AGENT_DISPATCH；MODEL_ONLY live proof拒绝其准入，无论paid值；新增付费Agent操作回归 |
+| Package证据只保存规范路径，不能单靠旧文件Hash识别链接重定向或更早搜索路径新增包 | live验证重新解析冻结的原生输入并比较resolution fingerprint；规范文件Hash继续检查已观察文件和Schema资源；新增更早路径遮蔽回归 |
+| 重复执行相同原生preflight时Inventory去重后ID不同，导致合法重复验证报HOST_SNAPSHOT | 使用inventory()返回的实际持久化快照，并按该Inventory身份重新验证插件，Proof引用持久化ID |
+| 原生插件模型能力使用所有启用Profile充当实际Proxy credential白名单 | Proxy提供实际构造闭包凭据的只读mapping fingerprint及去除凭据摘要的复制绑定；root从实际有效project/role/profile/model绑定推导权限，不再以全部启用Profile代替；映射Hash不符或缺失实际凭据不能验证模型能力 |
+| 运行中Proxy凭据撤销或映射改变未纳入对象图指纹 | HostAssemblyVerifier将实际Proxy credential mapping fingerprint纳入图事实；live proof复核能发现变更 |
+| 声明有模型能力而effective数组为空时，凭据角色覆盖检查可能退化为仅Profile匹配 | root对声明和effective两来源的模型能力都执行结构验证及实际凭据project/role/profile/provider/model覆盖检查；任何来源的模型声明均不能借用其他角色同Profile凭据 |
+
+本轮同时核查前次D提出的修复仍存在：重复活动插件名称BLOCKED；缺失effective capability证据不会转换为空数组；原生和受控JSON入口共用实际Provider出口一致性检查；适用DENY/REQUIRE_REVIEW优先于ALLOW；条件exports的null分支不会回落default；Proof发布为root内部闭包；HEALTH_ONLY消费者使用对象品牌；Worker必须属于同一live root；Evidence/Attempt/Budget/Gateway引用实际同一依赖。
+
+## 安全链路复核
+
+UNATTENDED Contract强制包含host_assembly_proof_id。validateUnattended在任何已有UNATTENDED上下文中要求当前live host，不能仅靠持久化JSON或FIXTURE标记放行。Proof要求六个精确且唯一的必需项全部VERIFIED，并绑定Inventory、policy、routing、credential映射、host instance及实际装配指纹。重启或shutdown后旧实例Proof不能独立恢复执行权。
+
+Core和执行表的安全写入共用checkSecurityWrite；Gateway付费操作必须先建立真实Budget预留；Permit签发和最终HTTP发送前消费均复核上下文、请求和transport fingerprint，单次消费。UNKNOWN已发送操作保留预算占用且不自动重发。实际HttpModelProvider的invoke/stream实现和credential resolver对象关系参与装配检查。
+
+原生配置、包解析、PluginObservation和Finding复用现有数据模型，没有发现第二套持久化Plugin/Provider/预算/告警Registry。Schema使用严格Ajv数据验证，不执行插件Schema代码，不抓取外部引用。资源读取受显式授权目录、文件大小/数量、总字节和规范路径约束；没有为解析扩大为全盘扫描或读取进程环境。
+
+CLI的host-verify/host-preflight/plugin-permissions重建实际对象，但使用隔离的内存数据库和内存Evidence；不启动Worker、不监听Proxy、不调用Provider。结果标记UNKNOWN readiness和would_start:false。host-report明确只提供持久化报告，live_host_verified:false。独立CLI无人值守启动没有真实live root时拒绝执行，不冒充安全启动成功。
+
+## 兼容性和剩余限制
+
+独立核查基线文件Hash：Migration 001–008全部与阶段开始快照一致，未新增009。原24个基线测试文件中仅runtime-authorization.test.ts改变；该变化是将既有Launcher测试的装配迁移到实际root Worker，名称和断言保留。完整733项测试的名称、数量与通过结果以主Agent最终TAP比对为准。
+
+同一数据库中多个独立项目root各自启动Worker仍受限制：EventStore启动检查遍历该库所有UNATTENDED上下文，并要求同一engine绑定。此情况安全拒绝，不会静默选择其他Host。当前支持范围应表述为单项目live Worker root；未来若需要跨项目共享Worker，应单独设计数据库范围的Composition Root。
+
+本系统信任应用自身的Composition Root和数据库写权限。JavaScript进程内的受信代码若能任意替换实现、调用底层数据库写入、注册自定义授权回调或篡改运行时内建对象，不属于静态声明验证可抵御的恶意插件隔离边界。真实插件沙箱和OS权限必须在后续部署验收完成。

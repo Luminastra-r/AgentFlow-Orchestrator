@@ -1,0 +1,19 @@
+﻿{
+  "valid": true,
+  "record": {
+    "token_hash": "9659f3423d5114cc36fc724becf85c754a575bef074d3438d83f97bc445bdf24",
+    "payload": {
+      "version": 1,
+      "token_id": "63193272-b8de-4810-bf32-db7ea8d44dc9",
+      "project_id": "0d0dda22-7c24-4b6a-8719-82a74357a6c6",
+      "plan_version_id": "5810029c-03f6-4551-b750-36137070ba7a",
+      "plan_hash": "c354d63159c2e71969ba6fec6c5bfbbf9db3ef2188923aa8ca2075f2c3a2d74f",
+      "scope": "PLAN_APPROVAL",
+      "approver": "rau12",
+      "approver_sid": "S-1-5-21-1807565960-3324682061-1874436217-1001",
+      "issued_at": "2026-11-13T15:50:41.409Z",
+      "expires_at": "2026-11-13T16:50:41.409Z",
+      "nonce": "5753c5e2-201a-4ee9-8ea2-c7e36fdad71b"
+    }
+  }
+}

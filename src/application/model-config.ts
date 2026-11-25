@@ -1,0 +1,7 @@
+import { z } from 'zod';
+import { ModelRegistry } from './model-registry.js';
+const text=z.string().min(1),capabilities=z.strictObject({streaming:z.boolean(),streaming_usage:z.boolean(),json_object:z.boolean(),reasoning:z.boolean(),images:z.boolean().optional()});
+const profile=z.strictObject({model_profile_id:text,provider_id:text,display_name:text,model_alias:text,provider_model_id:text,api_protocol:z.enum(['responses','chat-completions']),capabilities,pricing_profile_id:text,enabled:z.boolean(),quality_rank:z.number().int(),timeout_policy:z.strictObject({max_ms:z.number().int().positive().max(3500000)}),retry_policy:z.strictObject({max_attempts:z.literal(1)})});
+const route=z.strictObject({role_id:text,project_id:text.optional(),model_profile_id:text,policy:z.enum(['QUALITY_FIRST','COST_FIRST','FIXED_MODEL','BUDGET_CONSTRAINED']),fallback:z.strictObject({allowed:z.boolean(),profiles:z.array(text),requires_confirmation:z.boolean(),reduced_confidence:z.boolean()})});
+export const ModelConfigSchema=z.strictObject({providers:z.array(z.strictObject({id:text,kind:z.enum(['openai','deepseek','compatible']),base_url:z.string().url(),protocol:z.enum(['responses','chat-completions']),secret_ref:z.string().regex(/^env:[A-Z][A-Z0-9_]*$/),capabilities})),profiles:z.array(profile),routes:z.array(route)});
+export function parseModelConfig(value:unknown){const config=ModelConfigSchema.parse(value);new ModelRegistry(config.profiles,config.routes);return config;}

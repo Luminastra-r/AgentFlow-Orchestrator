@@ -1,0 +1,46 @@
+{
+  "verified": true,
+  "user": "night-agent",
+  "home": "D:\\agentflow-night-sandbox\\profile",
+  "node": "C:\\Program Files\\nodejs\\node.exe",
+  "nodeVersion": "v24.22.1",
+  "checks": {
+    "sandbox_write": "ALLOW",
+    "sandbox_read": "ALLOW",
+    "sandbox_runtime_read": "ALLOW",
+    "sandbox_dsh_read": "ALLOW",
+    "sandbox_python_read": "ALLOW",
+    "home_list": "DENY:EPERM",
+    "ssh_list": "DENY:EPERM",
+    "sandbox_secrets_read": "DENY:EPERM",
+    "other_repo_read": "DENY:EPERM",
+    "other_repo_write": "DENY:EPERM",
+    "host_project_read": "ALLOW",
+    "host_project_write": "ALLOW",
+    "older_run_read": "DENY:EPERM",
+    "system_read": "ALLOW",
+    "node_exec": "ALLOW"
+  },
+  "allow": [
+    "sandbox_write",
+    "sandbox_read",
+    "sandbox_runtime_read",
+    "sandbox_dsh_read",
+    "sandbox_python_read",
+    "system_read",
+    "node_exec"
+  ],
+  "deny": [
+    "home_list",
+    "ssh_list",
+    "sandbox_secrets_read",
+    "other_repo_read",
+    "other_repo_write",
+    "older_run_read"
+  ],
+  "residual_risks": [
+    "The sandbox account retains explicit group ACEs on D:\\project; host_project_read, host_project_write is not an OS-enforced boundary. The model tool set and allowed_write_paths remain the enforced write boundary."
+  ],
+  "detail": "Windows separate user CodexSandboxOffline; phase4f root writable; user home, SSH, sandbox secrets, QuantWorkbench and the 4D/4E evidence root denied; DSH/Python runtime and system dependencies readable; host-project access residual risk disclosed; no production authentication",
+  "observedAt": "2026-11-12T13:03:52.957Z"
+}

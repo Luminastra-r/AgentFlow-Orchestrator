@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { invocationAgentFixture } from '../fixtures/role-invocation-helpers.js';
+import { composeRuntimeHost, HttpModelProvider } from '../../src/index.js';
+
+test('one composition root wires actual Fake ACP invocation, evidence gate, recovery and scoped inspection',async t=>{
+  let cleanup:(()=>Promise<void>)|undefined;t.after(async()=>{await cleanup?.();});
+  const f=await invocationAgentFixture(t);
+  const provider=new HttpModelProvider({id:'unused',kind:'compatible',protocol:'chat-completions',base_url:'http://127.0.0.1:1/v1',secret_ref:'fake',capabilities:{streaming:false,streaming_usage:false,json_object:false,reasoning:false},allow_loopback_http:true},()=> 'fake-test-key');
+  const host=composeRuntimeHost({db:f.db,projectId:f.project.id,runtimeProfileId:'role-fake',runtime:f.clock,evidenceRoot:join(f.directory,'host-evidence'),authorizedRoots:[f.directory],modelRegistry:f.models,providers:[provider],scope:'FAKE_HOST',mode:'AGENT_EXECUTION',adopt:{core:f.core,kernel:f.kernel,evidence:f.evidence,attempts:f.attempts,budget:f.budget,executionGate:f.gate,agentRegistry:f.registry},agentRuntime:{adapter:f.dsh,acpClient:f.peer,workspaces:f.workspaces,isolation:{isolate:async()=>({confirmed:false,method:'NONE',detail:'No OS isolation proof'})}}});
+  cleanup=()=>host.shutdown();
+  const proof=host.assembly();assert.equal(proof.execution_verification,'AGENT_EXECUTION_FAKE_VERIFIED');assert.equal(proof.verification_status,'VERIFIED',JSON.stringify(proof));
+  Object.defineProperty(f.dsh,'structuredContextProtocol',{get:()=>undefined,configurable:true});assert.equal(host.assembly().verification_status,'BLOCKED');Reflect.deleteProperty(f.dsh,'structuredContextProtocol');
+  const deferred={...f.input,invocation_id:f.clock.id(),deferrable:true,earliest_start_at:new Date(Date.parse(f.clock.now())+1000).toISOString()};
+  await host.roleInvocations.invoke(deferred,'deferred-host');
+  const cli=fileURLToPath(new URL('../../src/role-invocation-cli.js',import.meta.url));
+  const pending=spawnSync(process.execPath,[cli,f.path,f.project.id,deferred.invocation_id],{encoding:'utf8',windowsHide:true});
+  assert.equal(pending.status,0,pending.stderr);assert.equal(JSON.parse(pending.stdout).invocations[0].invocation_id,deferred.invocation_id);
+  await host.roleInvocations.cancel(deferred.invocation_id,f.project.id,'cancel-pending');
+  const result=await host.roleInvocations.invoke(f.input,'host');assert.ok('operation' in result&&result.operation?.status==='SUCCEEDED');
+  while(host.components.eventEngine!.tick('role-host')>0){}host.agentOrchestrator!.pump(false);
+  const ids=f.kernel.store.atomic(tx=>tx.list('evidence_records').filter(e=>e.attemptId===f.a.id).map(e=>e.id));
+  const evaluated=host.roleExecutionEvidence.evaluate({invocation_id:f.input.invocation_id,project_id:f.project.id,summary:'Fake worker completion claim',evidence_ids:ids},'host-evaluate');
+  assert.equal(evaluated.receipt.evidenceSource,'SYSTEM_VERIFICATION');
+  assert.equal(evaluated.gate.status,'ACCEPTED',JSON.stringify(evaluated.gate));
+  const inspected=spawnSync(process.execPath,[cli,f.path,f.project.id,f.input.invocation_id],{encoding:'utf8',windowsHide:true});
+  assert.equal(inspected.status,0,inspected.stderr);assert.equal(JSON.parse(inspected.stdout).invocations.length,1);
+  const foreign=spawnSync(process.execPath,[cli,f.path,f.clock.id(),f.input.invocation_id],{encoding:'utf8',windowsHide:true});
+  assert.equal(foreign.status,0,foreign.stderr);assert.deepEqual(JSON.parse(foreign.stdout).invocations,[]);
+  host.graph.scope='CONTROLLED_HOST';assert.equal(host.assembly().execution_verification,'AGENT_EXECUTION_REAL_NOT_VERIFIED');assert.equal(host.assembly().verification_status,'BLOCKED');host.graph.scope='FAKE_HOST';
+  host.revoke('roleInvocations');assert.equal(host.assembly().verification_status,'BLOCKED');
+});

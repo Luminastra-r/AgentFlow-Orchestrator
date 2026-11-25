@@ -1,0 +1,9 @@
+# Context Budget and Incremental Loading
+
+There is no reliable tokenizer in the existing Gateway. Context assembly therefore uses UTF8_BYTES_UPPER_BOUND, a conservative byte estimate for the full structured package plus trusted role instructions and framing reserve. This estimate is neither provider Token Usage nor billing evidence. Existing Gateway/Budget services still control actual invocation reservation and settlement.
+
+The effective limit is min(invocation token_budget, persisted role context_policy.max_tokens). Mandatory material is selected before optional items. Optional duplicates with equal content hash/type/trust are omitted explicitly. Optional items are removed if final serialization would exceed the limit. If the mandatory envelope cannot fit, the package is CONTEXT_INCOMPLETE; user requirements, task completion conditions, plan and safety restrictions are never silently truncated.
+
+Inputs are bounded to 256 source/evidence IDs per list; source resolution has its own bounded content limits. The final byte estimate includes included/omitted metadata and delta bookkeeping, not only source text. Reused payload still counts toward the full current invocation budget; a small delta is not permission to pretend the full prompt is cheap.
+
+previous_package_id is reusable only for the same project, task, role contract/version, plan, attempt, generation and selected workspace. Packages record added/reused/expired/excluded source IDs and omission reasons. Current sources are revalidated even when their content is marked reused, because immutable metadata alone cannot prove a referenced file has not been corrupted or revoked. Reuse is a manifest/content caching contract; this phase does not claim provider-side prompt caching, a vector index, embeddings, or zero-I/O freshness checks.

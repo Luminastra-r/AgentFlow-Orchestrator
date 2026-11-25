@@ -1,0 +1,17 @@
+# Configuration and Package Resolution
+
+Fixed source: ce7073d51254c26cd63b22a60835b8f948deb447. Reuse the earlier 11 source copies and 20 original Golden tests. New source copies in .test-data/phase03a02 add profile-context.ts, official-bundles/bundles.ts and catalog.generated.ts. No DSH application is installed or executed.
+
+RuntimeConfigurationCompleteness is the enriched adapter; CordisConfigurationResolver keeps its legacy default behavior so the original733 assertions remain. The new adapter uses the native JSON_SCHEMA plus nonexecuting !!js parser, composes flattened patch lists with the existing source-pinned pure algorithm, expands explicit include trees using per-file bases and bounded cycle/depth checks, normalizes the exact old headless tuple and retired schedule bundle in memory, and derives the nonempty telemetry opt-out patch only when the top-level row exists. It never writes the source Profile.
+
+Dynamic JS not statically resolvable remains UNKNOWN. RuntimeResolvedConfigurationSnapshot in the shared contract is the future Host observation seam, not permission to evaluate scripts. Parser runtime uses audited js-yaml4.3.2, a patch deviation from the pinned upstream dependency; semantic JSON_SCHEMA and trusted pure functions are source-grounded, not a claim that the complete DSH dependency tree is installed.
+
+SafePackageResolver supports exact package manifest lookup using Node require.resolve.paths, ordered conditional exports for node/import/require/default and explicitly supplied conditions, package subpaths/patterns, require extension/index resolution, exact ESM relative files, real-path workspace/pnpm links, and importer version evidence from pnpm lock v9 or npm package-lock. A symlink is traversable only when both its declared path and every observed real target stay inside host-authorized roots; all recorded files use canonical paths. Missing entry, blocked export, version mismatch or unresolved lock remain UNKNOWN/BLOCKED. No require/import executes plugin code.
+
+Output includes actual entrypoint and hash, package/version/type, manifest hash, dependency names, lock evidence and files, plus configuration/package completeness status. These facts feed existing Registry/Assessment rather than creating another registry.
+
+Limits remain bounded (authorized file size/count/bytes, include depth, export condition depth). Unsupported bare imports mapping, custom loader hooks, unresolved peer graphs, arbitrary dynamic exports and native runtime side effects are not inferred. Conditional export selection describes the supported static Node resolution range; complex external loader interception must supply Host evidence. Static schema/permission behavior remains a separate requirement.
+
+The A-owned targeted run passed53/53 tests (17 new plus existing Cordis coverage), failures/skips0. New tests cover includes/cycles, telemetry, retired migration, import/require conditions, pattern exports, missing export fallback denial, relative ESM entry, pnpm9 peer suffix and version conflict, workspace junction canonicalization, unsafe export escape, and dynamic UNKNOWN. Original twenty pure patch Golden tests remain unchanged. See phase report for exact final counts.
+
+Independent review correction: explicit null in a matched conditional exports branch terminates resolution, including nested branches; it cannot fall through to default. Two regression tests compare with native Node createRequire.resolve refusal.

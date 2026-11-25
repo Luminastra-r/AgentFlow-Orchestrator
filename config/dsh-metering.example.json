@@ -1,0 +1,108 @@
+{
+  "proxy_url": "http://127.0.0.1:4200/v1",
+  "providers": {
+    "agentflow": {
+      "api": "openai-completions",
+      "baseURL": "http://127.0.0.1:4200/v1",
+      "apiKeyEnv": "AGENTFLOW_GATEWAY_TOKEN",
+      "maxRetries": 0,
+      "retryPolicy": {
+        "mode": "normal",
+        "maxRetries": 0
+      }
+    }
+  },
+  "credentials": [
+    {
+      "reference": "AGENTFLOW_GATEWAY_TOKEN",
+      "sha256": "f7590a0766775b69423499493ee3caf0242f13fccb78c14c51895c5a8d5573d7",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "expires_at": "2000-01-01T00:00:00.000Z",
+      "revoked": true
+    }
+  ],
+  "paths": [
+    {
+      "name": "main",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "child",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "subagent",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "compaction",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "summary",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "resume",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "retry",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "tools",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "background",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    },
+    {
+      "name": "title",
+      "provider": "agentflow",
+      "credential_ref": "AGENTFLOW_GATEWAY_TOKEN",
+      "project_id": "10000000-0000-4000-8000-000000000001",
+      "role_id": "builder",
+      "backend": "in-process"
+    }
+  ],
+  "inventory_complete": false
+}

@@ -1,0 +1,7 @@
+{
+  "state": "RUNTIME_ISOLATION_BLOCKED",
+  "reason": "Boundary proof is older than 86400000ms",
+  "code": "BOUNDARY_PROOF_EXPIRED",
+  "pid": 7804,
+  "at": "2026-11-13T15:23:43.620Z"
+}

@@ -1,0 +1,11 @@
+# OS Egress Policy Preview
+
+`PreviewEgressIsolation` implements inspectEgressPolicy, generateEgressPolicy, validateEgressPolicy, previewEgressChanges and verifyEgressEnforcement. There is no execute/apply method, process launcher, firewall API or shell import. All plans are PREVIEW_ONLY; inspection and verification always return NOT_VERIFIED.
+
+Both WINDOWS_FIREWALL and LINUX_NFTABLES plans carry exact destination rules, local Proxy communication, separately scoped Gateway Provider access, runtime direct-provider denial, unknown default deny, IPv4 and IPv6, all interfaces, DNS pin/review, redirect denial, no fallback on Proxy failure, administrator prerequisites and rollback. Validation checks malformed rules, contradictory exact scopes, wildcard/unknown/unscoped allows, unsafe local Proxy, Provider addresses and runtime direct-provider allows. Validation is structural and does not verify real addresses or policy deployment.
+
+Windows plan requires an isolated host/profile and distinct restricted runtime and Gateway identities. Broad block rules must not be combined with narrow allow exceptions because Windows block precedence can defeat them. Loopback/WFP behavior, service identity, child executables, IPv6 and every interface must be independently verified before deployment. The plan deliberately is not an executable PowerShell script that could imply completeness.
+
+Linux plan uses a dedicated namespace/cgroup identity boundary and nftables inet output default-drop, with exact Proxy communication and separate Gateway Provider chain. Namespace-local loopback, replies, resolver traffic and child inheritance still require real deployment tests. Numeric pinning and DNS rotation need a controlled refresh mechanism.
+
+Rollback: export existing policy and identity/network state, stop admission without erasing UNKNOWN costs, restore the original policy under administrator authority and verify connectivity. Remove only deployment-owned rules. No firewall state was inspected or modified. Phase 4 must prove real direct sockets, redirects, alternative ports/interfaces, child processes, IPv6 and Proxy-outage behavior. Generated Fake plans cannot satisfy that acceptance.

@@ -1,0 +1,13 @@
+# Role execution evidence
+
+Phase 03A-1B adds `RoleExecutionEvidenceService` around the existing EvidenceService and ExecutionGate. It introduces no Evidence store or acceptance state machine. `collect({invocation_id,project_id,summary,evidence_ids},key)` loads the immutable invocation from the trusted RoleInvocationService lookup, then validates its Attempt, dispatched Operation, Role and optional Handoff against persisted records. Worker inputs cannot provide an alternative scope or evidence provenance. Prepared/deferred invocations cannot claim results.
+
+The summary is always recorded with `AGENT_SELF_REPORT`. The separate `ROLE_INVOCATION_RESULT_RECEIPT` is a system observation of attribution, not proof that development or tests succeeded. It contains invocation, project, plan, task, attempt, generation, role, Handoff and Operation references plus original Evidence hashes and provenance. The existing EvidenceService redacts secrets; the receipt does not copy complete prompts. Invalid/revoked artifacts remain visibly invalid and cannot gain trust from this receipt.
+
+Artifact bytes and path/hash verification remain the responsibility of the original authorized workspace collector in AgentOrchestrator. Test/build/tool/provider facts must enter through trusted existing recorders and retain their original evidence types and sources. The result API only references those records; it cannot turn Worker-supplied logs into system observations.
+
+`evaluate(input,key)` first collects evidence, then invokes the original ExecutionGate. The gate inspects the entire Attempt's evidence and operations, required checks, output mapping, contract fingerprint, current plan/generation and unknown costs. Missing evidence creates an Incident and prevents completion. A model Reviewer opinion cannot override those checks. Existing `reviewerRequired` policy remains conservative and can require manual review.
+
+Late results keep their original Attempt and PlanVersion. Collection intentionally preserves historical attribution; the original gate rejects stale execution and cannot mutate a replacement plan. Identical command keys reuse the original Evidence and Gate receipts. Reuse with changed content is rejected. Existing `evidence.registered` and `execution.accepted`/`execution.rejected` events enter the existing durable EventEngine/outbox; these events do not claim next-task scheduling, milestone completion or project delivery.
+
+Scope is a trusted in-process control plane. Injecting an arbitrary replacement lookup or recorder is outside the untrusted Worker boundary; no same-process adversarial isolation is claimed. Fake protocol evidence is not real DSH execution or real model billing.

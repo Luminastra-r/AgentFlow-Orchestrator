@@ -1,0 +1,13 @@
+# ADR 0013 — Versioned roles and provenance-bound context
+
+状态：Accepted，2026-11-06，限定Phase3A-1A数据与授权契约。
+
+现有AgentRegistry承担Role Contract版本管理，不创建第二Registry。Role职责、ModelRegistry模型选择和AgentProfile执行Backend独立；不可变角色配置只能在固定职责权限上限内授权。运行时重新检查最新角色版本、实际Project/Plan/Task/Attempt/head/epoch、路径、工具和原Security Gate。路由预检读取原Budget，不签发Permit，不替代真正调用前的预留和发送门禁。
+
+ContextSourceService引用原Project/Plan/执行/Evidence/Incident事实，只有原始批准文档等没有已有事实源的正文需要存入新来源记录。批准资料仅通过受信本地管理API发布；Agent自报不能提升为系统事实。所有来源正文固定DATA_ONLY，角色指令引用单独绑定Role版本Hash。Hash保证完整性，不保证内容真实或未来LLM绝对不受注入影响。
+
+ContextAssembler保存不可变角色Package，强制原始需求、批准计划、当前任务和安全约束等最低条件。预算为完整序列化字节上界，不是实际Token Usage；REUSED内容仍计入本轮预算。必要内容放不下返回CONTEXT_INCOMPLETE。当前执行重新检查源Hash/有效期/归属和Role/Plan/generation/workspace；历史Package仅审计。
+
+新增Migration009，四个append-only表保存角色版本、来源引用、Package和VALIDATED Handoff契约，复用ExecutionKernel事务与receipt，001–008不变。Handoff只验证五类边和最小信息，不实现派发、确认或重试状态机。计划仍使用原DRAFT/APPROVED及活动指针，不另造Plan状态机。
+
+composeRuntimeHost装配实际服务并验证对象关系。ContextAssembler以独立组件注册，不能冒充尚未实现的AGENT_EXECUTION Context发送/Session生命周期组件。下一阶段接入实际调用时必须继续使用Gateway/Adapter/Gate/Permit/Budget，并复核当前Package，不能把本阶段预检当作部署授权。

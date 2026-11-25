@@ -1,0 +1,9 @@
+# Plugin and external process registry
+
+The authoritative host policy uses `ComponentRegistration`: name/type/version, executable, entrypoint, adapter ID, permission scope, declared network/model access, verification status and seven capability flags (model, subprocess, network, filesystem, other Agents, direct Provider, Proxy routing). Only the trusted host may mark a registration VERIFIED. Discovery never enrolls or trusts a component.
+
+The scanner recognizes provider maps, plugin maps, MCP servers, ACP entries and extension maps. Command/executable/entrypoint fields create external subprocess observations, including Codex, Claude and Workbuddy hints; arguments are never stored. Unknown executable and plugin observations remain unknown. These are config observations, not a process enumeration or a proof that a command really started. Cordis-native arrays remain unresolved rather than being silently treated as an empty plugin list.
+
+Policy supports NATIVE_PLUGIN, MCP_SERVER, ACP_AGENT, EXTERNAL_SUBPROCESS, MODEL_PROVIDER, CUSTOM_EXTENSION and UNKNOWN_COMPONENT. Cordis/native plugins may be explicitly registered, but native version/permission extraction remains incomplete. Snapshot component records retain stable source IDs and snapshot ID; complete declarations live once in the policy, avoiding a second AgentProfile registry.
+
+Unknown/unverified components, direct-provider capability, model access outside Proxy, network access without destinations, and subprocess creation without an Adapter generate findings. A matching ACP transport is not evidence of child model-call routing. Session admission additionally checks the existing AgentProfile runtimeProfile, role and verified adapter registration. It does not create a separate role permission system: the existing Profile and ModelRegistry checks still execute.

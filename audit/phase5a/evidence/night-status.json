@@ -1,0 +1,140 @@
+{
+  "state": "READY_FOR_HUMAN_ACCEPTANCE",
+  "pid": 24020,
+  "hostInstance": "24020",
+  "startedAt": "2026-11-12T13:16:19.534Z",
+  "updatedAt": "2026-11-12T14:15:00.167Z",
+  "reportPath": "D:\\agentflow-night-sandbox\\phase4f\\data\\night-report.json",
+  "isolation": {
+    "confirmed": true,
+    "method": "WINDOWS_SEPARATE_USER_ACCOUNT",
+    "detail": "Windows separate user CodexSandboxOffline; phase4f root writable; user home, SSH, sandbox secrets, QuantWorkbench and the 4D/4E evidence root denied; DSH/Python runtime and system dependencies readable; host-project access residual risk disclosed; no production authentication; proof=D:\\agentflow-night-sandbox\\phase4f\\data\\boundary-proof.json"
+  },
+  "window": {
+    "timezone": "Asia/Shanghai",
+    "start": "22:00",
+    "end": "07:00",
+    "inWindow": true
+  },
+  "control": {
+    "action": "HOST_STARTED",
+    "actor": "night-host:24020",
+    "detail": "Started the approved Night Dev run",
+    "id": "ab3cc510-8aaa-47eb-a87a-eaba4525ac4f",
+    "at": "2026-11-12T13:16:19.535Z"
+  },
+  "projectId": "0d0dda22-7c24-4b6a-8719-82a74357a6c6",
+  "planVersionId": "5810029c-03f6-4551-b750-36137070ba7a",
+  "tasks": {
+    "total": 2,
+    "completed": 2,
+    "accepted": 2,
+    "ready": 0,
+    "running": 0,
+    "blocked": 0,
+    "keys": [
+      {
+        "key": "add-canonical-risk-metrics",
+        "status": "COMPLETED",
+        "accepted": true
+      },
+      {
+        "key": "add-reporting-metrics-snapshot",
+        "status": "COMPLETED",
+        "accepted": true
+      }
+    ]
+  },
+  "currentTaskId": null,
+  "attempts": [
+    {
+      "id": "5abfc40e-b72e-4b01-a001-eb29552cdddd",
+      "taskKey": "add-canonical-risk-metrics",
+      "status": "SUCCEEDED",
+      "generation": 1
+    },
+    {
+      "id": "a4f2b87c-0987-4ef3-808b-4fbb9a6c1047",
+      "taskKey": "add-reporting-metrics-snapshot",
+      "status": "SUCCEEDED",
+      "generation": 1
+    }
+  ],
+  "sessions": {
+    "total": 3,
+    "open": 0,
+    "external": 3
+  },
+  "operations": {
+    "total": 36,
+    "unknown": 0,
+    "unsettled": 0
+  },
+  "runStatus": {
+    "active": false,
+    "running": false,
+    "paused": false,
+    "lastError": null,
+    "planning": {
+      "mode": "APPROVED_PLAN_REUSE",
+      "planReuses": 2,
+      "planningPasses": 0,
+      "pmInvocations": 0,
+      "plannerInvocations": 0
+    },
+    "progress": {
+      "evaluated": 1,
+      "noProgressDetected": 0,
+      "lastVerdict": "PROGRESSING"
+    },
+    "continuation": {
+      "rounds": 0,
+      "stalled": 0,
+      "lastStopReason": "end_turn"
+    },
+    "recovery": {
+      "automatic": 0,
+      "lastRefusal": null
+    },
+    "repairsIssued": 1,
+    "humanActionsOpen": 0
+  },
+  "egress": {
+    "state": "LISTENING",
+    "base_url": "http://127.0.0.1:7257",
+    "protocol": "openai-completions",
+    "provider": "modelscope",
+    "model": "Qwen/Qwen3.8-27B",
+    "upstream_origin": "https://api-inference.modelscope.cn",
+    "credential_reference": "MODELSCOPE_API_KEY",
+    "requests": 28,
+    "rejections": 0,
+    "unknowns": 0,
+    "budget_policy": "MONITOR_ONLY",
+    "issued_credentials": 0,
+    "live_requests": 0,
+    "run_header_enforced": true,
+    "last_rejection": null,
+    "enforcement": {
+      "max_provider_requests_per_prompt": "MONITOR_ONLY",
+      "max_provider_requests_per_attempt": "MONITOR_ONLY",
+      "max_provider_requests_per_task": "MONITOR_ONLY",
+      "max_provider_requests_per_run": "MONITOR_ONLY",
+      "max_output_tokens_per_request": "PRE_SEND_ENFORCED",
+      "max_total_tokens_per_task": "MONITOR_ONLY",
+      "max_estimated_cost_per_task": "MONITOR_ONLY",
+      "max_total_estimated_cost_per_run": "MONITOR_ONLY",
+      "input_token_amount_ceiling": "NOT_ENFORCEABLE"
+    },
+    "limits": {
+      "maxProviderRequestsPerPrompt": 64,
+      "maxProviderRequestsPerAttempt": 64,
+      "maxProviderRequestsPerTask": 256,
+      "maxProviderRequestsPerRun": 1024,
+      "maxOutputTokensPerRequest": 16384
+    }
+  },
+  "dshPid": 10044,
+  "dshVersion": "0.2.2-rc.1",
+  "reason": "formal acceptance reached"
+}

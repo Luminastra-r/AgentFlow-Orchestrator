@@ -1,0 +1,3 @@
+# Command execution and quiescence: current boundary
+
+The historical experimental integration checker requires an injected trusted-host authorization callback, writes a durable same-key claim before execution and retains an unresolved claim if execution cannot be resolved. A timeout or unconfirmed stop is UNKNOWN. The checker is not wired into composeRuntimeHost and its callback is not an independent permission boundary. Different keys are not yet protected by the new workspace fence, and a parent exit does not prove its process tree stopped. No current code may use this observation alone to grant formal acceptance. Neither Windows Job Object containment nor an equivalent verified process-tree supervisor has been established.
