@@ -143,6 +143,8 @@ export function buildPlanProposalPrompt(request: PlanProposalRequest): string {
       'A Task is a deliverable with independent acceptance value. Reading files, editing a function, or running a test is work inside a Task, never its own Task.',
       'Cover every requirement at least once using the exact strings.',
       'Assign every approved check exactly once to the Task that implements what it verifies.',
+      'Every Task must own at least one approved check id, and a check belongs to exactly one Task. Never create more Tasks than there are approved check ids: with N approved checks the proposal may contain at most N Tasks.',
+      'Every array field of a Task (deliverables, scopePaths, requirementIds, acceptanceCriteria, expectedOutputs, requiredChecks) must contain at least one item. Empty arrays are rejected by the deterministic reviewer.',
       'expectedOutputs must not overlap between Tasks. If two Tasks would always edit the same file, merge them.',
       `File count is only a complexity hint (about ${request.policy.maxExpectedOutputsPerTask} per Task). Never split a Task solely because it writes more files; split only for independent user value, an independent acceptance boundary, legal parallelism, or a real architecture boundary.`,
       'Dependencies must form an acyclic graph. Independent Tasks may run in parallel; dependent Tasks run in order.',

@@ -164,6 +164,7 @@ else if (command === 'plan') {
       evidenceRoot: paths.evidenceRoot,
       worktreesRoot: paths.worktreesRoot,
       integrationRoot: paths.integrationRoot,
+      plannerMaxOutputTokens: config.limits.maxOutputTokensPerRequest,
     });
     writeFileSync(paths.statePath, JSON.stringify(toAgentFlowState(result, runtime.now()), null, 2));
     console.log(JSON.stringify({

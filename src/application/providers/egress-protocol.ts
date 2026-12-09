@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ACCOUNTED_TOKEN_KEYS, readStandardUsage, totalMatches } from '../../domain/usage.js';
 import type { Usage } from '../../domain/execution/models.js';
 
 export const EgressProtocol = z.enum(['openai-completions', 'anthropic-messages']);
@@ -45,17 +46,15 @@ export function findEgressIdentity(body: unknown, depth = 0): EgressIdentity | n
 /** Strictly normalized provider usage. Any inconsistency yields null (UNKNOWN)
  * rather than a silently smaller bill. */
 export function normalizeEgressUsage(raw: unknown): Usage | null {
-  const usage = obj(raw), input = num(usage.prompt_tokens), output = num(usage.completion_tokens);
-  const cachedRaw = obj(usage.prompt_tokens_details).cached_tokens;
+  const usage = obj(raw), standard = readStandardUsage(usage);
   // OpenAI-compatible providers may omit cached_tokens entirely; that is zero
-  // cached input, not an unknown bill. An explicitly malformed value still
-  // refuses to settle.
-  const cached = cachedRaw === undefined ? 0 : num(cachedRaw);
-  const total = num(usage.total_tokens);
-  if (input === null || output === null || cached === null || cached > input || total !== input + output) return null;
-  const unexpected = Object.entries(usage).filter(([key, value]) => key.endsWith('_tokens') && !['prompt_tokens', 'completion_tokens', 'total_tokens'].includes(key) && num(value) !== null && num(value) !== 0);
+  // cached input, not an unknown bill. An explicitly malformed value still refuses.
+  const cached = standard.cached ?? (usage.prompt_tokens_details === undefined && usage.prompt_cache_hit_tokens === undefined ? 0 : null);
+  if (standard.input === null || standard.output === null || cached === null || cached > standard.input) return null;
+  if (!totalMatches(standard)) return null;
+  const unexpected = Object.entries(usage).filter(([key, value]) => key.endsWith('_tokens') && !ACCOUNTED_TOKEN_KEYS.has(key) && num(value) !== null && num(value) !== 0);
   if (unexpected.length) return null;
-  return { inputTokens: input, outputTokens: output, cachedTokens: cached };
+  return { inputTokens: standard.input, outputTokens: standard.output, cachedTokens: cached };
 }
 
 export interface EgressObserver {

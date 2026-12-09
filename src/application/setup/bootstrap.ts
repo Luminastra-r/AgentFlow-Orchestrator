@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
@@ -136,6 +136,10 @@ export interface BootstrapDeps {
   readonly worktreesRoot: string;
   readonly integrationRoot: string;
   readonly runtime?: Runtime;
+  /** Output budget for one Planner request. A reasoning model spends part of it on
+   * hidden reasoning before it emits the plan, so a small budget returns a billed
+   * response with no content at all. */
+  readonly plannerMaxOutputTokens?: number;
   /** Test seam: replaces the real Planner HTTP call. */
   readonly generateOverride?: (prompt: string) => Promise<PlanProposalGeneration>;
 }
@@ -233,10 +237,11 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
         base_url: plannerSpec.baseUrl, secret_ref: plannerSpec.credentialEnv,
         capabilities: { streaming: true, streaming_usage: true, json_object: false, reasoning: false },
         allow_loopback_http: new URL(plannerSpec.baseUrl).hostname === '127.0.0.1',
+        ...(plannerSpec.acceptResponseModel ? { accept_response_model: plannerSpec.acceptResponseModel } : {}),
       }, reference => process.env[reference]),
       providerId: plannerSpec.providerId, modelId: plannerSpec.model, requestedModel: plannerSpec.model,
       projectId: project.id, pricingSnapshotId: pricing.get(`${plannerSpec.providerId}|${plannerSpec.model}`)!.id,
-      executionRoleId: 'planner', maxOutputTokens: 4096, estimatedInputTokens: 30000, timeoutMs: 900000,
+      executionRoleId: 'planner', maxOutputTokens: deps.plannerMaxOutputTokens ?? 16384, estimatedInputTokens: 30000, timeoutMs: 900000,
     });
     const generated = await planner.generate(prompt, `${keyPrefix}/plan-proposal/${project.id}`);
     const usage = generated.usage && typeof generated.usage === 'object'
@@ -363,7 +368,13 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
   // The branch may already exist from an earlier project on this repository. That
   // must not leave a new data root with an empty integration directory: the
   // worktree itself is what the integration coordinator operates on.
-  const integrationReady = (() => { try { return git(deps.integrationRoot, ['rev-parse', '--is-inside-work-tree']) === 'true'; } catch { return false; } })();
+  // `--is-inside-work-tree` is true for *any* subdirectory of a repository, so an
+  // empty `.agentflow/integration` directory counted as ready and the worktree was
+  // never created. Compare the resolved toplevel instead.
+  const integrationReady = (() => {
+    try { return realpathSync(git(deps.integrationRoot, ['rev-parse', '--show-toplevel'])) === realpathSync(deps.integrationRoot); }
+    catch { return false; }
+  })();
   if (!integrationReady) {
     git(input.repositoryPath, ['worktree', 'prune']);
     if (hasBranch) git(input.repositoryPath, ['worktree', 'add', deps.integrationRoot, integrationBranch]);

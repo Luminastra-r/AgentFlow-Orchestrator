@@ -359,6 +359,7 @@ function buildProviders(models: readonly ResolvedModel[]): ModelProvider[] {
       base_url: spec.baseUrl, secret_ref: spec.credentialEnv,
       capabilities: { streaming: false, streaming_usage: false, json_object: true, reasoning: false },
       allow_loopback_http: new URL(spec.baseUrl).hostname === '127.0.0.1',
+      ...(spec.acceptResponseModel ? { accept_response_model: spec.acceptResponseModel } : {}),
     }, () => secret));
   }
   return providers;

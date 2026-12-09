@@ -12,6 +12,11 @@ export const ModelSpecSchema = z.strictObject({
   protocol: z.enum(['openai-completions', 'anthropic-messages']).default('openai-completions'),
   credentialEnv: z.string().regex(/^[A-Z_][A-Z0-9_]*$/),
   model: z.string().min(1),
+  /** Upstream model ids this endpoint may echo back instead of the requested one.
+   * Routers commonly report the canonical upstream id while accepting the public
+   * alias, and in some cases only in streaming responses. Anything not listed here
+   * still fails MODEL_MISMATCH, so a silent model substitution stays impossible. */
+  acceptResponseModel: z.array(z.string().min(1)).max(8).optional(),
   displayName: z.string().min(1).optional(),
 });
 export type ModelSpec = z.infer<typeof ModelSpecSchema>;
