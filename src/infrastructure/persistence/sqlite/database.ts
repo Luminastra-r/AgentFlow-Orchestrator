@@ -3,6 +3,8 @@ import { runtimeSecuritySql } from './migrations/007-runtime-security.js';
 import { meteringSql } from './migrations/006-model-metering.js';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { ensure } from '../../../domain/errors.js';
 import { coreSql } from './migrations/001-core.js';
 import { eventSql } from './migrations/002-events.js';
@@ -35,6 +37,11 @@ export function assertAcceptanceSchema(db: DatabaseSync): void {
 
 export function openDatabase(path: string, busyTimeoutMs = 2000): DatabaseSync {
   ensure(Number.isInteger(busyTimeoutMs) && busyTimeoutMs >= 0 && busyTimeoutMs <= 60000, 'INVALID_TIMEOUT', 'Invalid busy timeout');
+  // SQLite creates the database file but never its parent directory. The read-only
+  // commands (`status`, `report`, `pause`, ...) open the database before any state
+  // exists, so a not-yet-created data root must not surface as a raw
+  // `unable to open database file` (errcode 14) instead of the STATE_MISSING hint.
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path, { enableForeignKeyConstraints: true });
   try {
     db.exec(`PRAGMA busy_timeout=${busyTimeoutMs}; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;`);

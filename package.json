@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node scripts/prepare-pi-sdk.mjs && npm run build && node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.test-data/latest-tests.tap dist/tests/unit/*.test.js dist/tests/integration/*.test.js",
+    "test": "node scripts/ensure-test-data.mjs && node scripts/prepare-pi-sdk.mjs && npm run build && node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.test-data/latest-tests.tap dist/tests/unit/*.test.js dist/tests/integration/*.test.js",
     "start": "node dist/src/main.js",
     "bench": "npm run build && node dist/tests/performance/events.js",
     "dsh-metering": "node dist/src/dsh-metering.js",
