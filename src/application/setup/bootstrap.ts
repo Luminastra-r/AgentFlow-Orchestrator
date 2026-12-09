@@ -143,6 +143,24 @@ function git(repositoryPath: string, args: readonly string[]): string {
   return execFileSync('git', ['-C', repositoryPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000, windowsHide: true }).trim();
 }
 
+/** Reads the single test file each check pins. A check id is the sha256 of one file's
+ * bytes, so `testPath` must name a file that exists inside the repository. A directory
+ * or a typo has to be reported as a configuration error: as a raw EISDIR/ENOENT from
+ * readFileSync it crashed `plan` before the first Planner call and said nothing about
+ * which config value was wrong. */
+export function loadPinnedChecks(
+  repositoryPath: string,
+  checks: readonly { readonly testPath: string; readonly requirements: string[]; readonly description: string }[],
+): { checkId: string; testPath: string; content: string; requirements: string[]; description: string }[] {
+  return checks.map(check => {
+    const absolute = join(repositoryPath, check.testPath);
+    ensure(existsSync(absolute), 'CHECK_TEST_PATH_MISSING', `checks[].testPath must name an existing test file inside the repository (got ${JSON.stringify(check.testPath)})`);
+    ensure(!statSync(absolute).isDirectory(), 'CHECK_TEST_PATH_DIRECTORY', `checks[].testPath must name a test file, not a directory (got ${JSON.stringify(check.testPath)}): each check is pinned by the sha256 of exactly one file`);
+    const content = readFileSync(absolute, 'utf8');
+    return { checkId: `pinned-test-v1-${sha256(content)}`, testPath: check.testPath, content, requirements: check.requirements, description: check.description };
+  });
+}
+
 /** Creates the project, plan, roles, budgets and one approved PlanVersion from a
  * real Planner call. Nothing is started: the returned ids are what `run` needs.
  *
@@ -190,10 +208,7 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
     role, budget.createAccount({ projectId: project.id, scope: 'ROLE', scopeId: role, parentId: projectAccount.id, ...unlimited }, `${keyPrefix}-budget-${role}`).id,
   ])) as unknown as BootstrapResult['budgets'];
 
-  const checks = input.checks.map(check => {
-    const content = readFileSync(join(input.repositoryPath, check.testPath), 'utf8');
-    return { checkId: `pinned-test-v1-${sha256(content)}`, testPath: check.testPath, content, requirements: check.requirements, description: check.description };
-  });
+  const checks = loadPinnedChecks(input.repositoryPath, input.checks);
 
 
   const request: PlanProposalRequest = {
