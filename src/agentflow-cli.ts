@@ -69,7 +69,7 @@ function readConfig() {
     console.error(`CONFIG_MISSING: ${configPath} - run: agentflow init`);
     process.exit(2);
   }
-  return AgentFlowConfigSchema.parse(JSON.parse(readFileSync(configPath, 'utf8')) as unknown);
+  return AgentFlowConfigSchema.parse(JSON.parse(readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '')) as unknown);
 }
 
 function readState(config: ReturnType<typeof readConfig>) {

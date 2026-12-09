@@ -22,6 +22,7 @@ import { PlanningInvocationService } from '../autonomy/planning-invocation.js';
 import type { PlanProposal } from '../autonomy/planning.js';
 import { ModelSpecSchema, profileIdFor, type ModelSpec } from '../../host/config.js';
 import { ensure } from '../../domain/errors.js';
+import { isPinnableTestPath, pinnedTestHash } from '../autonomy/checks.js';
 import type { Runtime } from '../../ports/unit-of-work.js';
 
 const sha256 = (value: string | Buffer): string => createHash('sha256').update(value).digest('hex');
@@ -156,8 +157,9 @@ export function loadPinnedChecks(
     const absolute = join(repositoryPath, check.testPath);
     ensure(existsSync(absolute), 'CHECK_TEST_PATH_MISSING', `checks[].testPath must name an existing test file inside the repository (got ${JSON.stringify(check.testPath)})`);
     ensure(!statSync(absolute).isDirectory(), 'CHECK_TEST_PATH_DIRECTORY', `checks[].testPath must name a test file, not a directory (got ${JSON.stringify(check.testPath)}): each check is pinned by the sha256 of exactly one file`);
+    ensure(isPinnableTestPath(check.testPath), 'CHECK_TEST_PATH_NOT_PINNABLE', `checks[].testPath must be a *.test.* or *.spec.* file under test/ or tests/ (got ${JSON.stringify(check.testPath)}): the pinned-check executor only searches those roots, so any other path could never pass`);
     const content = readFileSync(absolute, 'utf8');
-    return { checkId: `pinned-test-v1-${sha256(content)}`, testPath: check.testPath, content, requirements: check.requirements, description: check.description };
+    return { checkId: `pinned-test-v1-${pinnedTestHash(Buffer.from(content, 'utf8'))}`, testPath: check.testPath, content, requirements: check.requirements, description: check.description };
   });
 }
 

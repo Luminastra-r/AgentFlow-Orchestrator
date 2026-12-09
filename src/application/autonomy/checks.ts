@@ -49,11 +49,27 @@ export function testFilesUnder(root: string): string[] {
   for (const dir of TEST_ROOTS) walk(dir, 0);
   return found;
 }
+/** Line endings are a checkout detail, not test identity. `plan` hashes the file it
+ * reads from the working tree, while the check later runs against a fresh Git
+ * worktree checkout; on a machine with `core.autocrlf=true` those bytes differ, so
+ * an approved pin could never be selected on Windows. Hash a canonical text form. */
+export function pinnedTestHash(bytes: Uint8Array): string {
+  return createHash('sha256').update(Buffer.from(bytes).toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
+}
 export function pinnedTestFiles(root: string, hash: string): string[] {
   return testFilesUnder(root).filter(path => {
-    try { return createHash('sha256').update(readFileSync(join(root, path))).digest('hex') === hash; }
+    try { return pinnedTestHash(readFileSync(join(root, path))) === hash; }
     catch { return false; }
   });
+}
+/** Whether a configured `checks[].testPath` can ever be selected by the pinned-test
+ * executor: it must live under a scanned test root and use a test-runner file name.
+ * A path outside those roots is accepted by the config schema and by `plan`, but no
+ * Task could ever pass its check, so it has to be rejected while the user can still
+ * fix the config. */
+export function isPinnableTestPath(relativePath: string): boolean {
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  return TEST_ROOTS.some(root => normalized.startsWith(`${root}/`)) && TEST_FILE.test(normalized);
 }
 /** Deterministic, in-process checks only. No shell, no arbitrary code execution:
  * `.js`/`.cjs` source is compiled, never run; JSON fields are read as data.

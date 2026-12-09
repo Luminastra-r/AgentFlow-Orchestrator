@@ -142,3 +142,38 @@ npm test                      # 不需要任何手工干预
 node dist/src/agentflow-cli.js init --name demo --repo .
 node dist/src/agentflow-cli.js status    # 期望 STATE_MISSING，不是 SQLITE_ERROR
 ```
+
+---
+
+## 真实运行前置检查（第二轮：把 `plan` 真正跑起来）
+
+安装能跑通不等于能用它干活。第二轮用一个最小真实项目（`demo-app`：一个 `src/math.js` +
+`tests/math.test.js`）逐段验证了 `plan` 的链路，发现并修复了 4 个只有真跑才会暴露的问题：
+
+| # | 问题 | 修复 |
+|---|---|---|
+| G | `configSkeleton` 把 `dsh.executable` 硬编码成 `C:\Program Files\nodejs\node.exe`。本机 Node 实际在 `D:`，于是 `plan`/`run` 启动期报 `Declared DSH runtime component must be a regular file` —— 一个纯路径假设导致的假故障 | 改成 `process.execPath` |
+| H | **固定测试的哈希对不上 worktree**。`plan` 对**工作区**文件算 sha256，而检查在**新建 worktree 的检出**上执行；机器 `core.autocrlf=true` 时工作区是 LF、worktree 检出是 CRLF（实测同一文件 `CR=0` vs `CR=6`），哈希永远不匹配 → 每个任务都报 `No protected test file matches the approved hash`，永远无法通过 | 新增 `pinnedTestHash()`，按规范化行尾（LF）计算；生产与执行两侧统一使用 |
+| I | `checks[].testPath` 只要文件存在就能过 `plan`，但执行器只扫描 `test/`、`tests/` 且只认 `*.test.*`/`*.spec.*`。指向别处的检查**永远无法通过**，而错误要等到跑完整个任务才出现 | 新增 `isPinnableTestPath()`，在 `plan` 阶段就拒绝 |
+| J | `readConfig` 直接 `JSON.parse`，带 UTF-8 BOM 的配置文件（某些 Windows 编辑器默认写 BOM）直接抛 `SyntaxError` | 读取时去掉 BOM |
+
+`configSkeleton` 的默认 `checks[].testPath` 也从 `"test"`（目录名）改成 `"tests/acceptance.test.js"`，
+与新校验和可发现性要求一致。
+
+### 实测结果
+
+| 环节 | 结果 |
+|---|---|
+| 生成的 egress overlay 被 DSH rc.5 解析 | `dsh --profile acp --patch <overlay> --dump-config` exit 0，`llm-pi-ai` 的 provider 正确改写到本地网关 |
+| 带 overlay 的真实 ACP 握手 | `dsh-live-preflight` exit 0（initialize / 建会话 / 关会话 / 恢复） |
+| `plan` 读配置、建目录、建 DB | 通过 |
+| 固定测试的 pin（工作区 vs worktree 检出） | 两边均为 `a7e76f950ed377d1…`，匹配 |
+| integration worktree 创建（`.agentflow/integration`） | 通过，`--is-inside-work-tree` 为 true |
+| Planner 调用 | 用占位密钥 + 本机不可达端口，按设计 fail-closed 报 `PLANNING_OPERATION_UNKNOWN`（不盲重发、不记账） |
+| 真实模型调用及其之后的环节 | **未验证**（需要真实 provider 凭证） |
+
+### 结论
+
+代码侧已经没有已知的阻塞点；**唯一硬阻塞是 provider API 凭证**。
+三个角色都要在运行 `agentflow` 的 shell 里各自有 key，且 Builder 的 `baseUrl` 必须是公网 HTTPS
+（`free-provider.ts:48` 的安全边界，本地模型走不通）。
