@@ -1,6 +1,6 @@
+import { contentHash } from '../../domain/content-hash.js';
 import { z } from 'zod';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { Key, Text, type Task } from '../../domain/models.js';
@@ -251,7 +251,7 @@ export class GitWorktreeService {
     const tree = git(binding.worktreePath, ['rev-parse', 'HEAD^{tree}']);
     const parent = git(binding.worktreePath, ['rev-parse', 'HEAD^']);
     ensure(parent === binding.baseCommit, 'WORKTREE_PARENT', 'Task commit is not based on the recorded base');
-    const files = changed.map(path => ({ path, sha256: createHash('sha256').update(readFileSync(join(binding.worktreePath, path))).digest('hex') }));
+    const files = changed.map(path => ({ path, sha256: contentHash(readFileSync(join(binding.worktreePath, path))) }));
     const content = { taskKey: task.spec.key, attemptId: attempt.id, acceptanceId, commit, tree, parent, branch: binding.branch, baseCommit: binding.baseCommit, files, bindingEvidenceId: binding.bindingEvidenceId };
     const evidence = this.deps.evidence.recorder('SYSTEM_VERIFICATION', 'git-worktree-integration').record({
       attemptId: attempt.id, operationId: null, evidenceType: 'WORKTREE_RESULT', content,
@@ -270,7 +270,7 @@ export class GitWorktreeService {
     const lines = status.split(/\r?\n/).filter(Boolean);
     const paths = statusPaths(status).map(path => {
       const absolute = join(binding.worktreePath, path);
-      return { path, sha256: existsSync(absolute) ? createHash('sha256').update(readFileSync(absolute)).digest('hex') : null, status: lines.find(line => line.includes(path))?.slice(0, 2) ?? '??' };
+      return { path, sha256: existsSync(absolute) ? contentHash(readFileSync(absolute)) : null, status: lines.find(line => line.includes(path))?.slice(0, 2) ?? '??' };
     });
     const diffStat = git(binding.worktreePath, ['diff', '--stat']);
     const tracked = gitTry(binding.worktreePath, ['diff', '--']) ?? '';

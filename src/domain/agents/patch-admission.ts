@@ -147,9 +147,14 @@ export function admitPatch(input: PatchAdmissionRequest): PatchAdmission {
   for (const operation of parsed.operations) {
     if (operation.kind !== 'update') return reject('PATCH_OPERATION_DENIED', `${operation.kind} operations are not approved; only Update File is allowed`);
     if (operation.moveTo) return reject('PATCH_OPERATION_DENIED', `Move operations are not approved (${operation.path})`);
-    const relativePath = normalizeRelative(operation.path);
-    if (!relativePath) return reject('PATCH_PATH_DENIED', `Patch path must be workspace-relative: ${operation.path}`);
-    const target = resolve(root, relativePath);
+    // Models routinely echo a path the way the tool reported it, which can be an
+    // absolute path inside the workspace. What bounds the write is the approved set,
+    // not the spelling, so a path inside the root is normalized instead of refused.
+    const absoluteTarget = isAbsolute(operation.path) ? canonical(resolve(operation.path)) : null;
+    const relativePath = normalizeRelative(operation.path)
+      ?? (absoluteTarget && inside(root, absoluteTarget) ? normalizeRelative(relative(root, absoluteTarget)) : null);
+    if (!relativePath) return reject('PATCH_PATH_DENIED', `Patch path must stay inside the workspace: ${operation.path}`);
+    const target = absoluteTarget ?? resolve(root, relativePath);
     if (!inside(root, target)) return reject('PATCH_PATH_DENIED', `Patch path escapes the workspace: ${operation.path}`);
     if (allowed && !allowed.some(path => target.toLowerCase() === path.toLowerCase()))
       return reject('PATCH_PATH_DENIED', `Patch path is outside the approved output files: ${operation.path}`);

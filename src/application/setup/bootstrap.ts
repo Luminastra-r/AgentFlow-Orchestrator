@@ -364,7 +364,7 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
   // The integration branch is created once from the repository's current HEAD.
   const baseCommit = git(input.repositoryPath, ['rev-parse', 'HEAD']);
   const integrationBranch = 'agentflow-integration/main';
-  const hasBranch = (() => { try { git(input.repositoryPath, ['rev-parse', '--verify', integrationBranch]); return true; } catch { return false; } })();
+  const existingBranchCommit = (() => { try { return git(input.repositoryPath, ['rev-parse', '--verify', integrationBranch]); } catch { return null; } })();
   // The branch may already exist from an earlier project on this repository. That
   // must not leave a new data root with an empty integration directory: the
   // worktree itself is what the integration coordinator operates on.
@@ -377,7 +377,12 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
   })();
   if (!integrationReady) {
     git(input.repositoryPath, ['worktree', 'prune']);
-    if (hasBranch) git(input.repositoryPath, ['worktree', 'add', deps.integrationRoot, integrationBranch]);
+    // A branch left over from an earlier project pins that project's base commit.
+    // This data root has no integration history yet, so the branch is re-pointed at
+    // the approved base commit instead of becoming the baseline of every worktree.
+    // The previous commits stay in the repository; only the ref moves.
+    if (existingBranchCommit && existingBranchCommit !== baseCommit) git(input.repositoryPath, ['branch', '-f', integrationBranch, baseCommit]);
+    if (existingBranchCommit) git(input.repositoryPath, ['worktree', 'add', deps.integrationRoot, integrationBranch]);
     else git(input.repositoryPath, ['worktree', 'add', '-b', integrationBranch, deps.integrationRoot, baseCommit]);
   }
 

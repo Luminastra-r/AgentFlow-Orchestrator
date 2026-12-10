@@ -1,7 +1,7 @@
+import { contentHash } from '../../domain/content-hash.js';
 import { isAbsolute, resolve, relative, parse, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lstatSync, realpathSync, openSync, fstatSync, closeSync, readSync, constants } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { ensure } from '../../domain/errors.js';
 import { Key, Id } from '../../domain/models.js';
 import type { WorkspaceAccess } from '../../ports/agent-adapter.js';
@@ -53,7 +53,7 @@ export class LocalWorkspaces implements WorkspaceAccess {
         finally {
             closeSync(fd);
         }
-        const hash = createHash('sha256').update(bytes).digest('hex');
+        const hash = contentHash(bytes);
         ensure(!claimedHash || claimedHash === hash, 'ARTIFACT_HASH_MISMATCH', 'Agent artifact hash differs from runtime observation');
         return { content: JSON.parse(bytes.toString('utf8')) as unknown, contentHash: hash, name: basename(path) };
     }
@@ -85,7 +85,7 @@ export class LocalWorkspaces implements WorkspaceAccess {
         finally {
             closeSync(fd);
         }
-        const hash = createHash('sha256').update(bytes).digest('hex');
+        const hash = contentHash(bytes);
         return { content: bytes.toString('utf8'), contentHash: hash, name: parts.join('/') };
     }
 }

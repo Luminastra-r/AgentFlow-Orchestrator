@@ -177,3 +177,53 @@ node dist/src/agentflow-cli.js status    # 期望 STATE_MISSING，不是 SQLITE_
 代码侧已经没有已知的阻塞点；**唯一硬阻塞是 provider API 凭证**。
 三个角色都要在运行 `agentflow` 的 shell 里各自有 key，且 Builder 的 `baseUrl` 必须是公网 HTTPS
 （`free-provider.ts:48` 的安全边界，本地模型走不通）。
+
+---
+
+## 第三轮：完整闭环跑通（真实 provider + 真实 DSH）
+
+用一个 2 任务的最小真实仓库（`src/math.js` + `src/util.js` + 两个 `tests/*.test.js`）跑完了
+`plan → approve → run`，最终：
+
+```
+state = READY_FOR_HUMAN_ACCEPTANCE
+Accepted 2/2 · M1=ACCEPTED · M2=ACCEPTED · Integration=ACCEPTED
+Reviewer sources: REAL_INDEPENDENT_REVIEWER ×2
+attempts=2, repairs=0, 运行耗时 1m53s
+```
+
+交付的代码（Integration 分支相对 base commit）：
+
+```diff
+--- a/src/math.js
++++ b/src/math.js
+-export const add = (a, b) => a + b;
+\ No newline at end of file
++export const add = (a, b) => a + b;
++export const subtract = (a, b) => a - b;
+
+--- a/src/util.js
++++ b/src/util.js
+-export { add } from './math.js';
+\ No newline at end of file
++export { add, subtract } from './math.js';
+```
+
+集成树上的两套固定测试全绿（4/4）。
+
+### 这一轮修掉的问题
+
+| # | 问题 | 后果 | 修复 |
+|---|---|---|---|
+| P | `production-host` 从不构造 `DshBillingAuthorization` | `agentflow run` 永远发不出第一笔付费 Builder 请求（`BILLING_AUTHORIZATION_REQUIRED`） | 按 overlay 真实事实构造授权；新增必填的 `billingAttestation`（操作者声明外部账户硬上限），未声明则 fail-closed |
+| Q | `setModelAdmission` 定义了但**没有任何调用点** | 模型准入永远停在 `NOT_ADVERTISED`，付费派发被 `BILLING_MODEL_NOT_ADMITTED` 拒绝 | `AgentOrchestrator.createSession` 在活会话报告 catalog 后调用它 |
+| R | 集成分支 `agentflow-integration/main` 跨计划被复用，指向旧 base commit | 新计划的所有任务 worktree 建在旧基线上，固定测试哈希全不匹配 | 分支存在但与 `baseCommit` 不同时，重新指向新 base |
+| S | `admitPatch` 拒绝**绝对路径**的补丁 | 模型常回显工具看到的绝对路径，改动被整体拒绝，任务永远产出不了 artifact | 绝对路径若落在工作区内，归一化为相对路径；越界仍拒绝 |
+| T | 跨 worktree 的文件哈希按**原始字节**计算 | task worktree 与集成 worktree 行尾不同（autocrlf），正式验收报 `Baseline hash mismatch` → fence 被隔离 | 新增 `domain/content-hash.ts`：文本按 LF 规范化后计算，二进制原样 |
+
+### 另外确认的设计边界（不是 bug）
+
+- **只能 Update File，不能新建文件**：`admitPatch` 只批准 `*** Update File:` 操作；
+  需要新增文件的任务必须由操作者预先提交空文件并纳入 `writablePaths`。
+- **`writablePaths` 是文件级精确匹配**，写目录名永远不匹配。
+- **任务数不能多于已批准的 check 数**（`requireTests: true` + 每任务至少 1 个 check + 每个 check 只分给一个任务）。

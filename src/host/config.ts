@@ -74,6 +74,10 @@ export const ProductionHostConfigSchema = z.strictObject({
   maxLiveCalls: z.number().int().min(1).default(10000),
   /** Operator declaration recorded with a free-tier live authorization. */
   freeTierAttestation: z.string().min(1).optional(),
+  /** Required for PAID_PROVIDER: the operator states the external account hard limit
+   * they are relying on. Paid execution stays fail-closed without it, because the
+   * dispatch guard refuses to spend money against an unattested account boundary. */
+  billingAttestation: z.string().min(1).optional(),
   runtime: DshRuntimeConfigSchema,
 
   /** At least planner and builder. `reviewer` defaults to `planner`, which is

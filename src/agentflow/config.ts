@@ -30,6 +30,9 @@ export const AgentFlowConfigSchema = z.strictObject({
   /** Required with FREE_PROVIDER_TEST: where the operator declared that the
    * Builder endpoint is free of charge. Recorded with the live authorization. */
   freeTierAttestation: z.string().min(1).optional(),
+  /** Required with PAID_PROVIDER: the external account hard limit the operator is
+   * relying on. Paid execution stays fail-closed without it. */
+  billingAttestation: z.string().min(1).optional(),
   /** DSH installation. `entry` must be the ACP bin.js inside an installed DSH. */
   dsh: z.strictObject({
     executable: z.string().min(1),
@@ -154,6 +157,7 @@ export function toHostConfig(config: AgentFlowConfig, rawState: unknown): Produc
     maxLiveCalls: config.limits.maxLiveCalls,
     executionChannel: config.executionChannel,
     ...(config.freeTierAttestation ? { freeTierAttestation: config.freeTierAttestation } : {}),
+    ...(config.billingAttestation ? { billingAttestation: config.billingAttestation } : {}),
     runtime: {
       executable: config.dsh.executable,
       entry: config.dsh.entry,
