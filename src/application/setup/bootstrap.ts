@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
@@ -22,6 +22,7 @@ import { PlanningInvocationService } from '../autonomy/planning-invocation.js';
 import type { PlanProposal } from '../autonomy/planning.js';
 import { ModelSpecSchema, profileIdFor, type ModelSpec } from '../../host/config.js';
 import { ensure } from '../../domain/errors.js';
+import { isPinnableTestPath, pinnedTestHash } from '../autonomy/checks.js';
 import type { Runtime } from '../../ports/unit-of-work.js';
 
 const sha256 = (value: string | Buffer): string => createHash('sha256').update(value).digest('hex');
@@ -135,12 +136,35 @@ export interface BootstrapDeps {
   readonly worktreesRoot: string;
   readonly integrationRoot: string;
   readonly runtime?: Runtime;
+  /** Output budget for one Planner request. A reasoning model spends part of it on
+   * hidden reasoning before it emits the plan, so a small budget returns a billed
+   * response with no content at all. */
+  readonly plannerMaxOutputTokens?: number;
   /** Test seam: replaces the real Planner HTTP call. */
   readonly generateOverride?: (prompt: string) => Promise<PlanProposalGeneration>;
 }
 
 function git(repositoryPath: string, args: readonly string[]): string {
   return execFileSync('git', ['-C', repositoryPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000, windowsHide: true }).trim();
+}
+
+/** Reads the single test file each check pins. A check id is the sha256 of one file's
+ * bytes, so `testPath` must name a file that exists inside the repository. A directory
+ * or a typo has to be reported as a configuration error: as a raw EISDIR/ENOENT from
+ * readFileSync it crashed `plan` before the first Planner call and said nothing about
+ * which config value was wrong. */
+export function loadPinnedChecks(
+  repositoryPath: string,
+  checks: readonly { readonly testPath: string; readonly requirements: string[]; readonly description: string }[],
+): { checkId: string; testPath: string; content: string; requirements: string[]; description: string }[] {
+  return checks.map(check => {
+    const absolute = join(repositoryPath, check.testPath);
+    ensure(existsSync(absolute), 'CHECK_TEST_PATH_MISSING', `checks[].testPath must name an existing test file inside the repository (got ${JSON.stringify(check.testPath)})`);
+    ensure(!statSync(absolute).isDirectory(), 'CHECK_TEST_PATH_DIRECTORY', `checks[].testPath must name a test file, not a directory (got ${JSON.stringify(check.testPath)}): each check is pinned by the sha256 of exactly one file`);
+    ensure(isPinnableTestPath(check.testPath), 'CHECK_TEST_PATH_NOT_PINNABLE', `checks[].testPath must be a *.test.* or *.spec.* file under test/ or tests/ (got ${JSON.stringify(check.testPath)}): the pinned-check executor only searches those roots, so any other path could never pass`);
+    const content = readFileSync(absolute, 'utf8');
+    return { checkId: `pinned-test-v1-${pinnedTestHash(Buffer.from(content, 'utf8'))}`, testPath: check.testPath, content, requirements: check.requirements, description: check.description };
+  });
 }
 
 /** Creates the project, plan, roles, budgets and one approved PlanVersion from a
@@ -190,10 +214,7 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
     role, budget.createAccount({ projectId: project.id, scope: 'ROLE', scopeId: role, parentId: projectAccount.id, ...unlimited }, `${keyPrefix}-budget-${role}`).id,
   ])) as unknown as BootstrapResult['budgets'];
 
-  const checks = input.checks.map(check => {
-    const content = readFileSync(join(input.repositoryPath, check.testPath), 'utf8');
-    return { checkId: `pinned-test-v1-${sha256(content)}`, testPath: check.testPath, content, requirements: check.requirements, description: check.description };
-  });
+  const checks = loadPinnedChecks(input.repositoryPath, input.checks);
 
 
   const request: PlanProposalRequest = {
@@ -216,10 +237,11 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
         base_url: plannerSpec.baseUrl, secret_ref: plannerSpec.credentialEnv,
         capabilities: { streaming: true, streaming_usage: true, json_object: false, reasoning: false },
         allow_loopback_http: new URL(plannerSpec.baseUrl).hostname === '127.0.0.1',
+        ...(plannerSpec.acceptResponseModel ? { accept_response_model: plannerSpec.acceptResponseModel } : {}),
       }, reference => process.env[reference]),
       providerId: plannerSpec.providerId, modelId: plannerSpec.model, requestedModel: plannerSpec.model,
       projectId: project.id, pricingSnapshotId: pricing.get(`${plannerSpec.providerId}|${plannerSpec.model}`)!.id,
-      executionRoleId: 'planner', maxOutputTokens: 4096, estimatedInputTokens: 30000, timeoutMs: 900000,
+      executionRoleId: 'planner', maxOutputTokens: deps.plannerMaxOutputTokens ?? 16384, estimatedInputTokens: 30000, timeoutMs: 900000,
     });
     const generated = await planner.generate(prompt, `${keyPrefix}/plan-proposal/${project.id}`);
     const usage = generated.usage && typeof generated.usage === 'object'
@@ -342,14 +364,25 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
   // The integration branch is created once from the repository's current HEAD.
   const baseCommit = git(input.repositoryPath, ['rev-parse', 'HEAD']);
   const integrationBranch = 'agentflow-integration/main';
-  const hasBranch = (() => { try { git(input.repositoryPath, ['rev-parse', '--verify', integrationBranch]); return true; } catch { return false; } })();
+  const existingBranchCommit = (() => { try { return git(input.repositoryPath, ['rev-parse', '--verify', integrationBranch]); } catch { return null; } })();
   // The branch may already exist from an earlier project on this repository. That
   // must not leave a new data root with an empty integration directory: the
   // worktree itself is what the integration coordinator operates on.
-  const integrationReady = (() => { try { return git(deps.integrationRoot, ['rev-parse', '--is-inside-work-tree']) === 'true'; } catch { return false; } })();
+  // `--is-inside-work-tree` is true for *any* subdirectory of a repository, so an
+  // empty `.agentflow/integration` directory counted as ready and the worktree was
+  // never created. Compare the resolved toplevel instead.
+  const integrationReady = (() => {
+    try { return realpathSync(git(deps.integrationRoot, ['rev-parse', '--show-toplevel'])) === realpathSync(deps.integrationRoot); }
+    catch { return false; }
+  })();
   if (!integrationReady) {
     git(input.repositoryPath, ['worktree', 'prune']);
-    if (hasBranch) git(input.repositoryPath, ['worktree', 'add', deps.integrationRoot, integrationBranch]);
+    // A branch left over from an earlier project pins that project's base commit.
+    // This data root has no integration history yet, so the branch is re-pointed at
+    // the approved base commit instead of becoming the baseline of every worktree.
+    // The previous commits stay in the repository; only the ref moves.
+    if (existingBranchCommit && existingBranchCommit !== baseCommit) git(input.repositoryPath, ['branch', '-f', integrationBranch, baseCommit]);
+    if (existingBranchCommit) git(input.repositoryPath, ['worktree', 'add', deps.integrationRoot, integrationBranch]);
     else git(input.repositoryPath, ['worktree', 'add', '-b', integrationBranch, deps.integrationRoot, baseCommit]);
   }
 

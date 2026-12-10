@@ -1,9 +1,9 @@
+import { contentHash } from '../../domain/content-hash.js';
 import { z } from 'zod';
 import { DomainEventSchema, Id, Utc } from '../../domain/models.js';
 import { ensure } from '../../domain/errors.js';
 import type { ExecutionKernel } from '../execution/kernel.js';
 import type { EvidenceService } from '../execution/evidence.js';
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
@@ -69,7 +69,7 @@ export function evaluateIntegration(kernel: ExecutionKernel, evidence: EvidenceS
     const path = resolve(root, f.path), rel = relative(root, path);
     ensure(rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel), 'INTEGRATION_PATH', 'File escapes root');
     ensure(realpathSync(path) === path, 'INTEGRATION_PATH', 'Symlinks are not accepted');
-    const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+    const digest = contentHash(readFileSync(path));
     ensure(digest === f.sha256, 'INTEGRATION_BASELINE', 'Baseline hash mismatch');
     return { path: f.path, sha256: digest };
   });

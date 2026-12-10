@@ -58,8 +58,22 @@ agentflow status / report   ← 查看进度、证据和消耗
 
 已在 Windows + Node.js `24.22.1` 上验证。`package.json` 要求 Node `>=24.22.1 <25`（这个版本内置 `node:sqlite`，不需要额外装数据库）。其他操作系统尚未跑过完整测试。
 
+> **本次修复后的状态**：在 Windows 11 + Node `v24.14.0` 上，`npm ci --ignore-scripts && npm test` 已能零人工干预跑完（1238 项），并且用真实模型 + 真实 DSH 跑通了 `plan → approve → run → READY_FOR_HUMAN_ACCEPTANCE` 的完整闭环。`v24.14.0` 低于项目声明的最低版本，属于作者未验证过的组合；修复清单与证据见 [docs/INSTALL_ROBUSTNESS_FIXES.md](docs/INSTALL_ROBUSTNESS_FIXES.md)。
+
+### 真跑之前必须满足的条件
+
+| 条件 | 说明 |
+|---|---|
+| DSH 执行端 | 必须是**能被普通 `node` 启动**的一份 `@deepseek-ai/dsh` CLI：`dsh.entry` 指向 `<install>/node_modules/@deepseek-ai/dsh/lib/bin.js`，`dshHome` 指向独立目录。桌面版 DSH 的代码打包在 `app.asar` 里，普通 node 读不到，不能直接当执行端。 |
+| `writablePaths` | 必须是**已存在的具体文件**（如 `src/math.js`），写目录名永远不匹配。 |
+| 只能改、不能建 | Patch 准入只批准 `Update File`；要新增文件，需先提交一个空文件并把它纳入 `writablePaths`。 |
+| `checks[].testPath` | 必须是 `test/` 或 `tests/` 下的 `*.test.js｜ts｜mjs｜cjs` **文件**，且 **check 数量 ≥ 任务数**（每个任务至少要有一个 check）。 |
+| provider 凭证 | 各角色从环境变量读 key；**builder 的 `baseUrl` 必须是公网 HTTPS**，本地模型（Ollama/vLLM 等）会被安全边界拒绝。 |
+| 风险与预算 | `acceptSharedPrincipalRisk: true` 必须显式打开；付费执行还需要 `billingAttestation`（声明外部账户硬上限），否则 fail-closed。 |
+| `run` 的进程环境 | 需要能 spawn 子进程。DSH 沙箱内 `spawn` 会 `EPERM`，`run` 必须在沙箱外执行。 |
+
 ```bash
-# 1. 安装依赖、编译、跑测试（共 1234 项）
+# 1. 安装依赖、编译、跑测试（共 1238 项；不需要任何手工干预）
 npm ci --ignore-scripts
 npm run typecheck
 npm run build
@@ -99,6 +113,27 @@ npm run agentflow -- report
 | 断点续跑 | 任务、尝试、分支、证据都留着；重启后用证据恢复“延期任务”和待审查状态。 |
 | 固定测试 + 证据 | 测试用文件字节哈希锁定，通过与否写进证据；验收有新鲜度标记，旧结果不能冒充新结果。 |
 | 独立审查 | 审查模型和写代码模型分开，审查可以打回要求修改；本项目真实发生过一次“打回 → 修复 → 通过”。 |
+
+## 本地环境修复记录
+
+首次在本机跑通安装与完整闭环时发现并修掉的问题。每一项都附带回归验证，细节见 [docs/INSTALL_ROBUSTNESS_FIXES.md](docs/INSTALL_ROBUSTNESS_FIXES.md)。
+
+| # | 问题 | 影响 | 修复 |
+|---|---|---|---|
+| A | 仓库缺 `.gitattributes` | Windows 默认 `core.autocrlf=true` 会把按字节校验的 fixture 转成 CRLF，克隆后第一次 `npm test` 必挂 | 标记 `tests/fixtures/** -text` |
+| B | `git apply` 会向上发现外层仓库 | `node_modules` 在仓库内，补丁路径被解析到仓库根，6 个文件全部静默跳过 | 改用工作目录 + `--directory` 前缀 |
+| C | `spawnSync` 失败被报成「补丁不匹配」 | 排障方向完全错，stderr 还被丢弃 | 分离 spawn 错误与补丁不匹配，并回传 stderr |
+| D | `.test-data/` 未创建 | `node --test` 打不开 TAP 目标文件，**0 个测试被执行** | 测试脚本前先 `mkdir` |
+| E | `openDatabase` 不建父目录 | `init` 后立刻 `status` 抛裸 `SQLITE_ERROR` | 打开前创建父目录 |
+| F | `checks[].testPath` 裸 `readFileSync` | 指向目录/拼错时在 `plan` 中途崩，且不说是哪个配置错了；指到 `test/`、`tests/` 之外则永远无法通过 | 计划期校验：存在、不是目录、且可被固定测试执行器发现 |
+| G | 骨架把 `dsh.executable` 硬编码成 `C:\Program Files\nodejs\node.exe` | Node 在别的盘时 `plan`/`run` 报「不是普通文件」的假故障 | 默认改用 `process.execPath` |
+| H | 固定测试哈希按原始字节算 | `autocrlf` 下工作区是 LF、worktree 检出是 CRLF，任务永远匹配不到自己的测试文件 | 统一按规范化行尾计算 |
+| I | 配置读取不容忍 BOM | 带 UTF-8 BOM 的配置直接 `SyntaxError` | 读取时去掉 BOM |
+| J | `production-host` 从不构造 `DshBillingAuthorization` | `agentflow run` 永远发不出第一笔付费 Builder 请求 | 按 overlay 真实事实构造授权；新增 `billingAttestation`，未声明则 fail-closed |
+| K | `setModelAdmission` 没有任何调用点 | 模型准入永远停在 `NOT_ADVERTISED`，派发被拒 | 会话报告 model catalog 后立即更新准入 |
+| L | 集成分支跨计划复用，仍指向旧 base commit | 新计划的全部任务 worktree 建在旧基线上 | 分支与 `baseCommit` 不一致时重新指向 |
+| M | Patch 准入拒绝绝对路径 | 模型常回显绝对路径，改动被整体拒绝、产不出 artifact | 落在工作区内的绝对路径归一化为相对路径 |
+| N | 跨 worktree 的文件哈希按原始字节比对 | 正式验收报 `Baseline hash mismatch`，fence 被隔离 | 文本按 LF 规范化后再哈希，二进制原样 |
 
 ## 目录结构
 

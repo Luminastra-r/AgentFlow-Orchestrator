@@ -120,7 +120,7 @@ export class PlanningInvocationService {
     const dispatched = await this.operations.dispatch(operation.id, { request_id: requestId, prompt }, `${scope}/dispatch`, this.deps.timeoutMs + 10000);
     ensure(dispatched.status === 'SUCCEEDED', 'PLANNING_OPERATION_UNKNOWN', `Planner operation ended ${dispatched.status}; its cost stays UNKNOWN and is not resent`);
     const result = this.results.get(operation.id);
-    ensure(result && result.text.trim(), 'PLANNING_RESPONSE_MISSING', 'Planner operation succeeded without a durable response');
+    ensure(result && result.text.trim(), 'PLANNING_RESPONSE_MISSING', `Planner operation succeeded without content (finish=${result?.finish ?? 'unknown'}): a reasoning model can spend the whole output budget on hidden reasoning`);
     return {
       text: result.text, provider: this.deps.providerId, model: this.deps.modelId,
       usage: result.usage, usageSource: result.usage ? 'PROVIDER_RESPONSE' : 'UNAVAILABLE',

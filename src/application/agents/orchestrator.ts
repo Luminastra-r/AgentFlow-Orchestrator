@@ -197,6 +197,9 @@ export class AgentOrchestrator {
             return begun.session;
         try {
             const external = await this.registry.adapter(profile.adapterType).createSession({ cwd, profile, ...(scope ? { scope } : {}) });
+            // A paid dispatch is only authorized once the live session has advertised
+            // its model catalog; the billing guard starts from a provisional admission.
+            this.live?.setModelAdmission(external.configuration);
             return this.patchSession(begun.session.id, { status: 'OPEN', externalSessionId: external.externalSessionId, configuration: redactEvidenceData(external.configuration) });
         }
         catch {

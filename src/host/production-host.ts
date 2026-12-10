@@ -25,6 +25,7 @@ import { AgentWorkspaceWriterFence } from '../application/agents/writer-fence.js
 import { ModelRegistry } from '../application/model-registry.js';
 import { composeRuntimeHost } from '../application/runtime-host.js';
 import { LiveDshAuthorizationSchema } from '../domain/agents/live-execution.js';
+import { DshBillingAuthorizationSchema, admitDshCredential, type DshModelAdmission } from '../domain/agents/provider-admission.js';
 import { readBoundaryProof, type BoundaryProofResult } from '../application/security/boundary-proof.js';
 import { readPlanApproval } from '../application/security/approval-token.js';
 import { readLocalPlanApproval } from '../application/security/local-approval.js';
@@ -221,6 +222,7 @@ export async function assembleProductionHost(rawConfig: unknown, deps: Productio
     : undefined;
 
   const channel = config.executionChannel;
+  ensure(channel !== 'PAID_PROVIDER' || Boolean(config.billingAttestation), 'BILLING_ATTESTATION_REQUIRED', 'Paid provider execution requires billingAttestation: state the external account hard limit that bounds this run');
   if (channel === 'FREE_PROVIDER_TEST') {
     ensure(Boolean(config.freeTierAttestation), 'FREE_TIER_ATTESTATION_REQUIRED', 'FREE_PROVIDER_TEST requires freeTierAttestation: state where the Builder endpoint is declared free of charge');
     ensure(proof !== undefined, 'FREE_PROVIDER_PROOF_MISSING', 'FREE_PROVIDER_TEST requires the generated egress overlay proof');
@@ -250,6 +252,45 @@ export async function assembleProductionHost(rawConfig: unknown, deps: Productio
     execution_channel: channel,
     ...(freeProviderTest ? { free_provider_test: freeProviderTest } : {}),
   });
+
+  // --- Paid-execution authority ---------------------------------------
+  // The dispatch guard re-validates this inside the transaction that reserves the
+  // call seat, so `run` cannot send a paid Builder prompt without it. The credential
+  // named here is the short-lived egress token DSH receives, never the provider key:
+  // the Host keeps that one and injects it upstream.
+  const billing = channel === 'PAID_PROVIDER'
+    ? {
+        authorization: DshBillingAuthorizationSchema.parse({
+          authorization_id: `agentflow-run-${config.mode.toLowerCase()}`,
+          project_id: config.projectId,
+          provider: builderSpec.providerId,
+          model: builderSpec.model,
+          approved_model_value: authorization.approved_model_value,
+          credential_route: 'API_KEY_ENV',
+          credential_reference: 'AGENTFLOW_EGRESS_KEY',
+          max_live_calls: config.maxLiveCalls,
+          max_provider_requests_per_prompt: config.egress.limits.maxProviderRequestsPerPrompt,
+          max_prompt_bytes: 262144,
+          max_estimated_units: 50000,
+          external_account_limit_reference: config.billingAttestation!,
+          budget_enforcement: 'EXTERNAL_ACCOUNT_LIMIT_ATTESTED',
+          budget_enforcement_reference: config.billingAttestation!,
+          approved_by: approval.approver ?? 'unapproved',
+          expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+        }),
+        credential: admitDshCredential(
+          { route: 'API_KEY_ENV', reference: 'AGENTFLOW_EGRESS_KEY' },
+          { ...process.env, AGENTFLOW_EGRESS_KEY: credentialToken },
+          config.runtime.dshHome,
+        ),
+        // Provisional: replaced from the live session's advertised catalog by the
+        // AgentOrchestrator as soon as session/new reports it.
+        model: {
+          status: 'NOT_ADVERTISED', requested_model_value: authorization.approved_model_value,
+          advertised_values: [], provider: builderSpec.providerId, model: builderSpec.model, source: 'ACP_SESSION_CONFIG',
+        } satisfies DshModelAdmission,
+      }
+    : undefined;
 
   const spawnPeer = async (input: { cwd: string; credential?: { name: string; value: string } }) => createDshAcpPeer(config.runtime, {
     cwd: input.cwd,
@@ -283,6 +324,7 @@ export async function assembleProductionHost(rawConfig: unknown, deps: Productio
     adopt: { core, kernel, evidence, attempts, budget, executionGate: gate, agentRegistry: registry, agentOrchestrator: agents },
     agentRuntime: { adapter, acpClient: (adapter as { transportBinding?: () => JsonRpcPeer }).transportBinding?.() ?? pool.transportBinding(), workspaces, isolation: isolation as never },
     liveExecution: { authorization, ...(freeProviderTest && proof ? { freeProviderProof: proof } : {}) },
+    ...(billing ? { billingExecution: billing } : {}),
     egress: {
       provider: builderSpec.providerId, model: builderSpec.model,
       protocol: builderSpec.protocol, upstreamOrigin: new URL(builderSpec.baseUrl).origin,
@@ -359,6 +401,7 @@ function buildProviders(models: readonly ResolvedModel[]): ModelProvider[] {
       base_url: spec.baseUrl, secret_ref: spec.credentialEnv,
       capabilities: { streaming: false, streaming_usage: false, json_object: true, reasoning: false },
       allow_loopback_http: new URL(spec.baseUrl).hostname === '127.0.0.1',
+      ...(spec.acceptResponseModel ? { accept_response_model: spec.acceptResponseModel } : {}),
     }, () => secret));
   }
   return providers;

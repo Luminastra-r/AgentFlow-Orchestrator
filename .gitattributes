@@ -1,0 +1,6 @@
+# Test fixtures are hashed byte-for-byte: scripts/prepare-pi-sdk.mjs pins the
+# sha256 of tests/fixtures/vendor/pi-ai-1.3.0.patch and refuses to continue when
+# the bytes differ. A checkout must therefore never rewrite their line endings;
+# otherwise the Windows default `core.autocrlf=true` turns every clone into a
+# hard failure before a single test runs.
+tests/fixtures/** -text

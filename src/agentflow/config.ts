@@ -30,6 +30,9 @@ export const AgentFlowConfigSchema = z.strictObject({
   /** Required with FREE_PROVIDER_TEST: where the operator declared that the
    * Builder endpoint is free of charge. Recorded with the live authorization. */
   freeTierAttestation: z.string().min(1).optional(),
+  /** Required with PAID_PROVIDER: the external account hard limit the operator is
+   * relying on. Paid execution stays fail-closed without it. */
+  billingAttestation: z.string().min(1).optional(),
   /** DSH installation. `entry` must be the ACP bin.js inside an installed DSH. */
   dsh: z.strictObject({
     executable: z.string().min(1),
@@ -154,6 +157,7 @@ export function toHostConfig(config: AgentFlowConfig, rawState: unknown): Produc
     maxLiveCalls: config.limits.maxLiveCalls,
     executionChannel: config.executionChannel,
     ...(config.freeTierAttestation ? { freeTierAttestation: config.freeTierAttestation } : {}),
+    ...(config.billingAttestation ? { billingAttestation: config.billingAttestation } : {}),
     runtime: {
       executable: config.dsh.executable,
       entry: config.dsh.entry,
@@ -205,13 +209,13 @@ export function configSkeleton(input: { projectName?: string; repositoryPath?: s
     requirements: ['REQ-1: state the first verifiable requirement'],
     writablePaths: ['src'],
     sourcePaths: ['src'],
-    checks: [{ testPath: 'test', requirements: ['REQ-1'], description: 'pinned acceptance suite' }],
+    checks: [{ testPath: 'tests/acceptance.test.js', requirements: ['REQ-1'], description: 'pinned acceptance suite' }],
     milestoneTitles: ['Core capability', 'Follow-up capability'],
     models: {
       planner: { providerId: 'openai', baseUrl: 'https://api.openai.com/v1', protocol: 'openai-completions', credentialEnv: 'OPENAI_API_KEY', model: 'gpt-4o-mini' },
       builder: { providerId: 'deepseek', baseUrl: 'https://api.deepseek.com', protocol: 'openai-completions', credentialEnv: 'DEEPSEEK_API_KEY', model: 'deepseek-chat' },
     },
-    dsh: { executable: 'C:\\Program Files\\nodejs\\node.exe', entry: 'D:\\path\\to\\dsh\\lib\\bin.js', dshHome: 'D:\\path\\to\\dsh-home', permissionMode: 'read-only' },
+    dsh: { executable: process.execPath, entry: 'D:\\path\\to\\dsh\\lib\\bin.js', dshHome: 'D:\\path\\to\\dsh-home', permissionMode: 'read-only' },
     night: { timezone: 'Asia/Shanghai', start: '00:00', end: '23:59' },
     mode: 'LOCAL_TRUSTED',
     acceptSharedPrincipalRisk: false,

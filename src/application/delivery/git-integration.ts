@@ -1,5 +1,5 @@
+import { contentHash } from '../../domain/content-hash.js';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, normalize, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -264,7 +264,7 @@ export class GitIntegrationCoordinator {
       }
       for (const file of acceptance.record.files) {
         const path = join(this.root, file.path);
-        if (!existsSync(path) || createHash('sha256').update(readFileSync(path)).digest('hex') !== file.sha256) return 'STALE';
+        if (!existsSync(path) || contentHash(readFileSync(path)) !== file.sha256) return 'STALE';
       }
       return 'CURRENT';
     } catch { return 'UNKNOWN'; }

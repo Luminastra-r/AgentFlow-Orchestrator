@@ -12,6 +12,11 @@ export const ModelSpecSchema = z.strictObject({
   protocol: z.enum(['openai-completions', 'anthropic-messages']).default('openai-completions'),
   credentialEnv: z.string().regex(/^[A-Z_][A-Z0-9_]*$/),
   model: z.string().min(1),
+  /** Upstream model ids this endpoint may echo back instead of the requested one.
+   * Routers commonly report the canonical upstream id while accepting the public
+   * alias, and in some cases only in streaming responses. Anything not listed here
+   * still fails MODEL_MISMATCH, so a silent model substitution stays impossible. */
+  acceptResponseModel: z.array(z.string().min(1)).max(8).optional(),
   displayName: z.string().min(1).optional(),
 });
 export type ModelSpec = z.infer<typeof ModelSpecSchema>;
@@ -69,6 +74,10 @@ export const ProductionHostConfigSchema = z.strictObject({
   maxLiveCalls: z.number().int().min(1).default(10000),
   /** Operator declaration recorded with a free-tier live authorization. */
   freeTierAttestation: z.string().min(1).optional(),
+  /** Required for PAID_PROVIDER: the operator states the external account hard limit
+   * they are relying on. Paid execution stays fail-closed without it, because the
+   * dispatch guard refuses to spend money against an unattested account boundary. */
+  billingAttestation: z.string().min(1).optional(),
   runtime: DshRuntimeConfigSchema,
 
   /** At least planner and builder. `reviewer` defaults to `planner`, which is

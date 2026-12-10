@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { contentHash } from '../../domain/content-hash.js';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -26,7 +26,7 @@ export function observeSnapshotFiles(rootInput:string, entries:readonly {path:st
     if(names.has(canonical))throw Error('Duplicate path');names.add(canonical);
     let cursor=root;for(const part of rel.split(sep)){cursor=resolve(cursor,part);if(lstatSync(cursor).isSymbolicLink())throw Error('Link prohibited');}
     if(realpathSync(full)!==full||!lstatSync(full).isFile())throw Error('Non-regular file or path alias');
-    const hash=createHash('sha256').update(readFileSync(full)).digest('hex');observations.push({path:entry.path,hash});
+    const hash=contentHash(readFileSync(full));observations.push({path:entry.path,hash});
     if(hash!==entry.expectedHash)gaps.push(`Hash mismatch: ${entry.path}`);
    }catch(error){gaps.push(`Cannot verify ${entry.path}: ${error instanceof Error?error.message:'unknown'}`);}
   }

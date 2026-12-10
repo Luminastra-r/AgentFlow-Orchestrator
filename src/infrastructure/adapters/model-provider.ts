@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { validateModelImages } from './model-images.js';
 import { z } from 'zod';
+import { ACCOUNTED_TOKEN_KEYS, readStandardUsage } from '../../domain/usage.js';
 import { ModelProviderError, type ModelCapabilities, type ModelEvent, type ModelResponse, type ModelUsage, type Protocol } from '../../domain/model-gateway.js';
 import type { ModelProvider, ProviderRequest } from '../../ports/model-provider.js';
 
 const obj=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const num=(v:unknown):number|null=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:null;
-export interface HttpProviderConfig {id:string;kind:'openai'|'deepseek'|'compatible';base_url:string;protocol:Protocol;secret_ref:string;capabilities:ModelCapabilities;allow_loopback_http?:boolean}
+export interface HttpProviderConfig {id:string;kind:'openai'|'deepseek'|'compatible';base_url:string;protocol:Protocol;secret_ref:string;capabilities:ModelCapabilities;allow_loopback_http?:boolean;accept_response_model?:readonly string[]}
 export class HttpModelProvider implements ModelProvider {
   readonly id:string;readonly protocol:Protocol;readonly supportsSecurityBeforeSend=true;
   constructor(readonly config:HttpProviderConfig,private readonly secret:(ref:string)=>string|undefined) {
@@ -18,20 +19,25 @@ export class HttpModelProvider implements ModelProvider {
   securityContext(){return {origin:new URL(this.config.base_url).origin,fingerprint:createHash('sha256').update(JSON.stringify(this.config)).digest('hex')};}
   getCapabilities(){return {...this.config.capabilities};}
   normalizeError(e:unknown){return e instanceof ModelProviderError?e:new ModelProviderError('TRANSPORT_OR_PROTOCOL_UNKNOWN',true);}
+  /** A router may answer with the canonical upstream id it actually served. Only ids
+   * the operator declared are accepted; everything else stays MODEL_MISMATCH. */
+  private acceptsModel(echo:string,requested:string):boolean{return echo===requested||(this.config.accept_response_model??[]).includes(echo);}
   normalizeUsage(raw:unknown):ModelUsage {
-    const u=obj(raw), responses=this.protocol==='responses';
-    const input=num(u[responses?'input_tokens':'prompt_tokens']),output=num(u[responses?'output_tokens':'completion_tokens']);
-    const cached=num(this.config.kind==='deepseek'?(u.prompt_cache_hit_tokens??obj(u.prompt_tokens_details).cached_tokens):obj(u[responses?'input_tokens_details':'prompt_tokens_details']).cached_tokens);
+    const u=obj(raw), responses=this.protocol==='responses', standard=responses?null:readStandardUsage(u);
+    const input=responses?num(u.input_tokens):standard!.input,output=responses?num(u.output_tokens):standard!.output;
+    const cached=responses?num(obj(u.input_tokens_details).cached_tokens):standard!.cached;
     const reasoning=num(obj(u[responses?'output_tokens_details':'completion_tokens_details']).reasoning_tokens);
-    const total=num(u.total_tokens);
+    const reportedTotal=responses?num(u.total_tokens):standard!.total;
+    const total=reportedTotal??(input!==null&&output!==null?input+output:null);
+    const totalConsistent=reportedTotal===null||(input!==null&&output!==null&&reportedTotal===input+output);
     const other:Record<string,number>={};
-    const totals=new Set(['input_tokens','output_tokens','prompt_tokens','completion_tokens','total_tokens','prompt_cache_hit_tokens','prompt_cache_miss_tokens']);
+    const totals=responses?new Set(['input_tokens','output_tokens','prompt_tokens','completion_tokens','total_tokens','prompt_cache_hit_tokens','prompt_cache_miss_tokens']):ACCOUNTED_TOKEN_KEYS;
     for(const [category,value] of Object.entries(u))if(category.endsWith('_tokens')&&!totals.has(category)&&num(value)!==null)other[category]=value as number;
     for(const [section,details] of Object.entries(u))if(section.endsWith('_details'))for(const [category,value] of Object.entries(obj(details)))if(!['cached_tokens','reasoning_tokens','text_tokens'].includes(category)&&num(value)!==null)other[`${section}.${category}`]=value as number;
     const deepseekCacheConsistent=this.config.kind!=='deepseek'||
       ((u.prompt_cache_miss_tokens===undefined||(input!==null&&cached!==null&&num(u.prompt_cache_miss_tokens)===input-cached))&&
        (obj(u.prompt_tokens_details).cached_tokens===undefined||num(obj(u.prompt_tokens_details).cached_tokens)===cached));
-    const valid=input!==null&&output!==null&&cached!==null&&cached<=input&&total===input+output&&(reasoning===null||reasoning<=output)&&Object.values(other).every(n=>n===0)&&deepseekCacheConsistent;
+    const valid=input!==null&&output!==null&&cached!==null&&cached<=input&&totalConsistent&&(reasoning===null||reasoning<=output)&&Object.values(other).every(n=>n===0)&&deepseekCacheConsistent;
     // Only numeric usage fields survive the evidence boundary. Provider strings may contain secrets.
     const clean=(o:Record<string,unknown>):Record<string,unknown>=>Object.fromEntries(Object.entries(o).filter(([k])=>/^[a-z_]*(tokens|details)$/.test(k)).flatMap(([k,v])=>num(v)!==null?[[k,v]]:v&&typeof v==='object'?[[k,clean(obj(v))]]:[]));
     return {input_tokens:input,output_tokens:output,total_tokens:total,cached_input_tokens:cached,reasoning_tokens:reasoning,
@@ -63,7 +69,7 @@ export class HttpModelProvider implements ModelProvider {
     return response;
   }
   private response(r:ProviderRequest,v:unknown,headerId:string|null):ModelResponse {
-    const b=obj(v);if(typeof b.id!=='string'||typeof b.model!=='string'||b.model!==r.requested_model)throw new ModelProviderError('INVALID_RESPONSE',true);
+    const b=obj(v);if(typeof b.id!=='string'||typeof b.model!=='string'||!this.acceptsModel(b.model,r.requested_model))throw new ModelProviderError('INVALID_RESPONSE',true);
     let content='',finish='';
     if(this.protocol==='responses') {
       if(!Array.isArray(b.output)||!['completed','incomplete'].includes(String(b.status)))throw new ModelProviderError('INVALID_RESPONSE',true);
@@ -95,7 +101,7 @@ export class HttpModelProvider implements ModelProvider {
         while((boundary=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);const data=frame.split('\n').filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');if(!data)continue;
           if(data==='[DONE]'){terminal=true;continue;}
           const b=obj(JSON.parse(data));if(b.error||b.type==='error'||b.type==='response.failed')throw new ModelProviderError('PROVIDER_STREAM_ERROR',true);
-          if(!headerId&&typeof b.id==='string')id=b.id;if(typeof b.model==='string'){if(b.model!==model)throw new ModelProviderError('MODEL_MISMATCH',true);model=b.model;}
+          if(!headerId&&typeof b.id==='string')id=b.id;if(typeof b.model==='string'){if(!this.acceptsModel(b.model,r.requested_model))throw new ModelProviderError('MODEL_MISMATCH',true);model=b.model;}
           let raw=b.usage;if(!observedData&&((b.type==='response.output_text.delta'&&typeof b.delta==='string')||(Array.isArray(b.choices)&&b.choices.some(c=>{const d=obj(obj(c).delta);return typeof d.content==='string'||Array.isArray(d.tool_calls)||typeof d.reasoning_content==='string';})))){observedData=true;r.observe?.('RUNNING',id?this.safeId(id):null);}
           if(this.protocol==='responses'){
             if(b.type==='response.output_text.delta')yield {type:'text',text:z.string().parse(b.delta)};
