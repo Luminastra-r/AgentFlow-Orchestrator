@@ -7,7 +7,7 @@ import type { ExecutionKernel } from '../execution/kernel.js';
 export const DeliveryContractSchema = z.strictObject({
   projectId: Id, version: z.number().int().positive(),
   originalGoalReference: Text, goalStatement: Text,
-  inScope: z.array(Text), outOfScope: z.array(Text),
+  inScope: z.array(Text), outOfScope: z.array(Text), createPaths: z.array(Text).optional(),
   requiredDeliverables: z.array(Text).min(1), milestoneRequirements: z.array(Text).min(1),
   integrationRequirements: z.array(Text).min(1), finalAcceptanceCriteria: z.array(Text).min(1),
   requiredToolCapabilities: z.array(Text), workflowPolicyReference: Text,

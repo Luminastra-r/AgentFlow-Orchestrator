@@ -87,7 +87,7 @@ export const BootstrapInputSchema = z.strictObject({
   projectName: z.string().min(1),
   /** Git repository the Builder will work in. Must already exist. */
   repositoryPath: z.string().min(1),
-  goal: z.string().min(8),
+  goal: z.string().trim().min(1),
   requirements: z.array(z.string().min(1)).min(1).max(64),
   /** Repository-relative files the Builder may modify. */
   writablePaths: z.array(z.string().min(1)).min(1).max(64),
@@ -140,7 +140,7 @@ export interface BootstrapDeps {
    * hidden reasoning before it emits the plan, so a small budget returns a billed
    * response with no content at all. */
   readonly plannerMaxOutputTokens?: number;
-  /** Test seam: replaces the real Planner HTTP call. */
+  /** Supply a reviewed goal proposal or an injected test provider. */
   readonly generateOverride?: (prompt: string) => Promise<PlanProposalGeneration>;
 }
 
@@ -167,19 +167,9 @@ export function loadPinnedChecks(
   });
 }
 
-/** Creates the project, plan, roles, budgets and one approved PlanVersion from a
- * real Planner call. Nothing is started: the returned ids are what `run` needs.
- *
- * This is the same path Phase 4D used for a real night run, with the business
- * specifics parameterised instead of hard-coded. */
-export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps: BootstrapDeps, keyPrefix = 'agentflow'): Promise<BootstrapResult> {
-  const input = BootstrapInputSchema.parse(rawInput);
+/** Open a metered planning session before an empty workspace has a Git baseline. */
+export function planningSession(db: DatabaseSync, input: Pick<BootstrapInput, 'projectName' | 'repositoryPath' | 'models'>, deps: BootstrapDeps, keyPrefix = 'agentflow') {
   const runtime = deps.runtime ?? defaultRuntime;
-  ensure(existsSync(input.repositoryPath), 'BOOTSTRAP_REPO_MISSING', `Repository does not exist: ${input.repositoryPath}`);
-  git(input.repositoryPath, ['rev-parse', 'HEAD']);
-
-  for (const directory of [deps.evidenceRoot, deps.worktreesRoot, deps.integrationRoot]) mkdirSync(directory, { recursive: true });
-
   const core = new Core(new SqliteUnitOfWork(db), runtime);
   const kernel = new ExecutionKernel(new SqliteExecutionStore(db), runtime);
   const evidence = new EvidenceService(kernel, new LocalEvidenceFiles(deps.evidenceRoot));
@@ -214,18 +204,6 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
     role, budget.createAccount({ projectId: project.id, scope: 'ROLE', scopeId: role, parentId: projectAccount.id, ...unlimited }, `${keyPrefix}-budget-${role}`).id,
   ])) as unknown as BootstrapResult['budgets'];
 
-  const checks = loadPinnedChecks(input.repositoryPath, input.checks);
-
-
-  const request: PlanProposalRequest = {
-    projectId: project.id, goal: input.goal, requirements: input.requirements, writablePaths: input.writablePaths,
-    checks: checks.map(check => ({ checkId: check.checkId, testPath: check.testPath, requirements: check.requirements, description: check.description })),
-    sourceFiles: listSourceFiles(input.repositoryPath, input.sourcePaths),
-    testFiles: checks.map(check => ({ path: check.testPath, content: check.content.slice(0, 3900) })),
-    policy: { minTasks: input.policy.minTasks, maxTasks: input.policy.maxTasks, rejectOverlappingDeliverables: true, maxExpectedOutputsPerTask: 3 },
-    maxRevisions: input.maxRevisions,
-  };
-
   const generate = deps.generateOverride ?? (async (prompt: string) => {
     // Only a real Planner call needs a credential; the documented test seam does not.
     ensure(process.env[plannerSpec.credentialEnv] !== undefined && process.env[plannerSpec.credentialEnv]!.length > 0,
@@ -257,6 +235,36 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
     };
   });
 
+
+  return { core, kernel, evidence, project, plan, budgets, plannerSpec, generate };
+}
+
+/** Creates the project, plan, roles, budgets and one approved PlanVersion from a
+ * real Planner call. Nothing is started: the returned ids are what `run` needs.
+ *
+ * This is the same path Phase 4D used for a real night run, with the business
+ * specifics parameterised instead of hard-coded. */
+export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps: BootstrapDeps, keyPrefix = 'agentflow'): Promise<BootstrapResult> {
+  const input = BootstrapInputSchema.parse(rawInput);
+  const runtime = deps.runtime ?? defaultRuntime;
+  ensure(existsSync(input.repositoryPath), 'BOOTSTRAP_REPO_MISSING', `Repository does not exist: ${input.repositoryPath}`);
+  git(input.repositoryPath, ['rev-parse', 'HEAD']);
+
+  for (const directory of [deps.evidenceRoot, deps.worktreesRoot, deps.integrationRoot]) mkdirSync(directory, { recursive: true });
+
+  const { core, kernel, project, plan, budgets, plannerSpec, generate } = planningSession(db, input, deps, keyPrefix);
+  const checks = loadPinnedChecks(input.repositoryPath, input.checks);
+
+
+  const request: PlanProposalRequest = {
+    projectId: project.id, goal: input.goal, requirements: input.requirements, writablePaths: input.writablePaths,
+    checks: checks.map(check => ({ checkId: check.checkId, testPath: check.testPath, requirements: check.requirements, description: check.description })),
+    sourceFiles: listSourceFiles(input.repositoryPath, input.sourcePaths),
+    testFiles: checks.map(check => ({ path: check.testPath, content: check.content.slice(0, 3900) })),
+    policy: { minTasks: input.policy.minTasks, maxTasks: input.policy.maxTasks, rejectOverlappingDeliverables: true, maxExpectedOutputsPerTask: 3 },
+    maxRevisions: input.maxRevisions,
+  };
+
   const proposalKey = `${keyPrefix}/plan-proposal/${project.id}`;
   const record = await new PlanProposalService({ kernel, generate }).propose(request, proposalKey);
   ensure(record.proposal.tasks.length >= 2, 'BOOTSTRAP_TASKS', `The Planner returned ${record.proposal.tasks.length} Task(s); at least 2 are required for a milestone`);
@@ -271,7 +279,8 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
 
   const contract = {
     projectId: project.id, version: 1, originalGoalReference: `${keyPrefix}-goal`, goalStatement: record.proposal.goal,
-    inScope: [...input.writablePaths], outOfScope: ['tests', 'package.json', 'runtime', 'data'],
+    inScope: [...input.writablePaths], outOfScope: ['tests', 'runtime', 'data', ...(input.writablePaths.includes('package.json') ? [] : ['package.json'])],
+    createPaths: allOutputs.filter(path => !existsSync(join(input.repositoryPath, path))),
     requiredDeliverables: ['delivery'],
     milestoneRequirements: [...milestoneKeys, 'INTEGRATION'],
     integrationRequirements: ['INTEGRATION_MERGE'], finalAcceptanceCriteria: ['RUN_TESTS'],
@@ -305,7 +314,6 @@ export async function bootstrapProject(db: DatabaseSync, rawInput: unknown, deps
     requiredEvidenceTypes: ['FILE_ARTIFACT', 'FILE_MANIFEST', 'TEST_REPORT', 'REVIEW_REPORT', 'AGENT_EXECUTION_LOG'],
     expectedOutputCount: allOutputs.length,
     completionConditions: { requireTests: true, requireInputOutputMapping: true, requireSettledCosts: true },
-    inputManifest: [{ id: 'approved-baseline', contentHash: sha256(readFileSync(join(input.repositoryPath, input.writablePaths[0]!), 'utf8')) }],
   };
   const taskContract = (task: PlanProposal['tasks'][number]) => ({
     ...contractSnap, expectedOutputCount: task.expectedOutputs.length,

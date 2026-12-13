@@ -110,7 +110,7 @@ export interface ContinuationStatus {
   readonly active: boolean; readonly running: boolean; readonly paused: boolean; readonly currentTaskId: string | null;
   readonly activeTaskIds: readonly string[]; readonly maxConcurrentTasks: number;
   readonly readyTaskIds: readonly string[]; readonly completedTaskIds: readonly string[]; readonly blockedTaskIds: readonly string[];
-  readonly lastError: string | null; readonly promptsIssued: number;
+  readonly lastError: string | null; readonly promptsIssued: number; readonly currentStep?: string;
   readonly worktrees: readonly WorktreeStatus[]; readonly integration: IntegrationStatus | null;
   readonly executionWindows: readonly ExecutionWindow[];
   readonly parallelDegradations: readonly string[];
@@ -187,7 +187,7 @@ export class TaskContinuationDriver {
       readyTaskIds: tasks.filter(t => t.status === 'READY').map(t => t.id),
       completedTaskIds: tasks.filter(t => t.status === 'COMPLETED').map(t => t.id),
       blockedTaskIds: tasks.filter(t => ['BLOCKED', 'FAILED', 'CANCELLED'].includes(t.status)).map(t => t.id),
-      lastError: this.lastError, promptsIssued: this.prompts,
+      lastError: this.lastError, promptsIssued: this.prompts, currentStep: this.currentTaskId ? this.currentStep : '',
       worktrees: bindings.map(binding => ({ taskId: binding.taskId, taskKey: binding.taskKey, attemptId: binding.attemptId, path: binding.worktreePath, branch: binding.branch, baseCommit: binding.baseCommit, commit: this.worktreeResults.get(binding.attemptId)?.commit ?? this.worktrees?.resultFor(binding.attemptId)?.commit ?? null })),
       integration: this.integration?.status() ?? null,
       executionWindows: [...this.windows].filter(([, window]) => window.endedAt !== null).map(([taskId, window]) => ({ taskId, taskKey: window.taskKey, startedAt: window.startedAt, endedAt: window.endedAt! })),

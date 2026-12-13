@@ -1,13 +1,33 @@
 {
   "name": "agentflow-orchestrator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "description": "AgentFlow · 双模型规划与长任务开发",
+  "main": "./plugin/host.js",
+  "exports": {
+    ".": "./plugin/host.js",
+    "./package.json": "./package.json",
+    "./client": "./dist/client.js",
+    "./plugin/cordis.patch.yml": "./plugin/cordis.patch.yml"
+  },
+  "files": ["dist/src/**/*.js", "dist/client.js", "plugin/host.js", "plugin/native-dsh.js", "plugin/cordis.patch.yml", "docs/DSH_DESKTOP.md"],
+  "dsh": {
+    "bundle": { "patch": "./plugin/cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-sidebar-right"]
+    }
+  },
   "type": "module",
   "engines": {
     "node": ">=24.22.1 <25"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build-desktop.mjs",
+    "build:ui": "node scripts/build-desktop.mjs",
+    "prepack": "npm run build",
+    "test:ui": "npm run build:ui && node scripts/test-desktop.mjs",
+    "test:plugin": "npm run build && node scripts/check-dsh.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node scripts/ensure-test-data.mjs && node scripts/prepare-pi-sdk.mjs && npm run build && node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=.test-data/latest-tests.tap dist/tests/unit/*.test.js dist/tests/integration/*.test.js",
     "start": "node dist/src/main.js",
@@ -37,6 +57,10 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@types/js-yaml": "4.0.9",
     "@types/node": "24.10.1",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "typescript": "5.9.3"
   }
 }

@@ -1,8 +1,16 @@
 # AgentFlow Orchestrator
 
+## 在 DeepSeek Harness 会话中使用
+
+在输入框旁选择 **普通开发** 或 **AgentFlow 接管**。填入最终目标，从 DSH 模型目录指定规划模型和开发模型。确认一次计划后，主会话负责规划与审查，最多 3 名原生 Agent Teams 成员并行开发。未启用团队时自动顺序执行。切回普通开发后，只要 DSH 宿主仍在运行，任务就会在独立副本中继续。
+
+- [安装、连接模型与试用](docs/DSH_DESKTOP.md)
+- 本地运行 `npm run build` 后，用浏览器打开 `dist/AgentFlow-preview.html` 可试用固定示例，包含暂停、模拟异常、修复和验收。
+- 从空目录开始时，插件会为每步准备验收测试。下面的命令行用法适用于自行指定范围和测试的项目。
+
 > 一句话：一个跑在你电脑上的“研发流水线调度器”。它自己不写代码，而是安排不同的 AI 模型分工：一个做计划、一个写代码、一个做审查，然后由它负责测试、合并、验收；中途限流或程序中断，也能接着上次继续干。
 
-当前状态：**LOCAL_MVP_PASS**。已用两个不同的真实模型，在同一个项目里完成两个任务，并走到 `READY_FOR_HUMAN_ACCEPTANCE`（等待人工最终确认）。
+桌面端使用 DSH 自身的模型连接。下文命令行流程保留原有的独立配置方式。此前的双模型实测记录属于命令行流程。
 
 ## 这个项目解决什么问题
 
@@ -19,16 +27,16 @@ AgentFlow 把这些“脏活”集中在本机处理：每一步都写进 SQLite
 
 **它是：**
 
-- 一个 Node.js 命令行工具 + 一个本地 SQLite 数据库；
+- 一个 DSH 会话插件和配套的 Node.js 命令行工具，任务记录存入本地 SQLite 数据库；
 - 一个“编排层”：调用外部模型做规划/审查，调用 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/DeepSeek-Harness) 做实际写代码；
 - 一套带证据链的开发状态机：计划 → 批准 → 开发 → 测试 → 审查 → 合并 → 验收。
 
 **它不是：**
 
 - 不是新的 Agent，也不替代 DSH；文件读写、搜索、打补丁仍然由 DSH 完成；
-- 不是云端 SaaS，不需要服务器，所有数据默认留在你的电脑上；
+- 任务记录保存在本机，调用模型时会向选定的服务商发送目标、源码片段和任务上下文；
 - 不是一套新的审批系统，只保留一次“批准计划”的人工确认；
-- 不是一个装好就能用的通用聊天机器人，使用前需要自备模型 API 凭证和一个 Git 仓库。
+- 桌面插件使用 DSH 已配置的模型，支持空目录。手工配置的命令行流程使用已有 Git 仓库和独立 API 凭证。
 
 ## 大致怎么工作
 
@@ -60,13 +68,13 @@ agentflow status / report   ← 查看进度、证据和消耗
 
 > **本次修复后的状态**：在 Windows 11 + Node `v24.14.0` 上，`npm ci --ignore-scripts && npm test` 已能零人工干预跑完（1238 项），并且用真实模型 + 真实 DSH 跑通了 `plan → approve → run → READY_FOR_HUMAN_ACCEPTANCE` 的完整闭环。`v24.14.0` 低于项目声明的最低版本，属于作者未验证过的组合；修复清单与证据见 [docs/INSTALL_ROBUSTNESS_FIXES.md](docs/INSTALL_ROBUSTNESS_FIXES.md)。
 
-### 真跑之前必须满足的条件
+### 手工配置命令行任务的条件
 
 | 条件 | 说明 |
 |---|---|
 | DSH 执行端 | 必须是**能被普通 `node` 启动**的一份 `@deepseek-ai/dsh` CLI：`dsh.entry` 指向 `<install>/node_modules/@deepseek-ai/dsh/lib/bin.js`，`dshHome` 指向独立目录。桌面版 DSH 的代码打包在 `app.asar` 里，普通 node 读不到，不能直接当执行端。 |
-| `writablePaths` | 必须是**已存在的具体文件**（如 `src/math.js`），写目录名永远不匹配。 |
-| 只能改、不能建 | Patch 准入只批准 `Update File`；要新增文件，需先提交一个空文件并把它纳入 `writablePaths`。 |
+| `writablePaths` | 逐个列出**具体文件路径**（例如 `src/math.js`）。 |
+| 创建文件 | 新计划会把尚不存在的输出列入 `createPaths`，批准后允许按清单执行 `Add File`。已有文件使用 `Update File`。 |
 | `checks[].testPath` | 必须是 `test/` 或 `tests/` 下的 `*.test.js｜ts｜mjs｜cjs` **文件**，且 **check 数量 ≥ 任务数**（每个任务至少要有一个 check）。 |
 | provider 凭证 | 各角色从环境变量读 key；**builder 的 `baseUrl` 必须是公网 HTTPS**，本地模型（Ollama/vLLM 等）会被安全边界拒绝。 |
 | 风险与预算 | `acceptSharedPrincipalRisk: true` 必须显式打开；付费执行还需要 `billingAttestation`（声明外部账户硬上限），否则 fail-closed。 |

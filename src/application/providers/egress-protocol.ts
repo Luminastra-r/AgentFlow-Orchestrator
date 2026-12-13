@@ -49,7 +49,11 @@ export function normalizeEgressUsage(raw: unknown): Usage | null {
   const usage = obj(raw), standard = readStandardUsage(usage);
   // OpenAI-compatible providers may omit cached_tokens entirely; that is zero
   // cached input, not an unknown bill. An explicitly malformed value still refuses.
-  const cached = standard.cached ?? (usage.prompt_tokens_details === undefined && usage.prompt_cache_hit_tokens === undefined ? 0 : null);
+  const hasCached = obj(usage.prompt_tokens_details).cached_tokens !== undefined ||
+    usage.cached_tokens !== undefined || usage.prompt_cache_hit_tokens !== undefined;
+  const cached = standard.cached ?? (hasCached ? null : 0);
+  if (usage.input_tokens !== undefined && usage.input_tokens !== standard.input) return null;
+  if (usage.output_tokens !== undefined && usage.output_tokens !== standard.output) return null;
   if (standard.input === null || standard.output === null || cached === null || cached > standard.input) return null;
   if (!totalMatches(standard)) return null;
   const unexpected = Object.entries(usage).filter(([key, value]) => key.endsWith('_tokens') && !ACCOUNTED_TOKEN_KEYS.has(key) && num(value) !== null && num(value) !== 0);

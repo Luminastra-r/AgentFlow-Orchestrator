@@ -49,7 +49,8 @@ export const LiveDshAuthorizationSchema = z.strictObject({
   allowed_paths: z.array(z.string().min(1)).min(1).max(32),
   /** Workspace-relative files the approved Task may modify. A write or patch
    * outside this list is rejected before any side effect. */
-  allowed_write_paths: z.array(z.string().min(1).max(512)).max(32).optional(),
+  allowed_write_paths: z.array(z.string().min(1).max(512)).max(64).optional(),
+  allowed_create_paths: z.array(z.string().min(1).max(512)).max(64).optional(),
   allowed_commands: z.array(Text).max(32).default([]),
   allow_network: z.boolean().default(false),
   workspace_alias: Key,
@@ -250,12 +251,13 @@ export function decideDshPermission(input: {
       const patch = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>).input : undefined;
       if (typeof patch !== 'string' || !patch.trim())
         return reject('apply_patch did not disclose its patch input');
-      const admission = admitPatch({ patch, workspaceRoot: input.workspaceRoot, ...(authorization.allowed_write_paths ? { allowedWritePaths: authorization.allowed_write_paths } : {}) });
+      const admission = admitPatch({ patch, workspaceRoot: input.workspaceRoot,
+        allowedWritePaths: authorization.allowed_write_paths, allowedCreatePaths: authorization.allowed_create_paths });
       if (!admission.ok)
         return reject(`Patch rejected before any change: ${patchAdmissionReason(admission)}`, admission.reason, null);
       return {
         tool_call_id: input.toolCallId, tool_name: title, tool_kind: kind, outcome: 'allow_once',
-        reason: `Approved update-only patch for ${admission.operations.length} operation(s) inside approved output files`,
+        reason: `Approved patch for ${admission.operations.length} operation(s) inside approved output files`,
         path: admission.operations[0]!.path, command: null, authorization_id: authorization.authorization_id,
       };
     }

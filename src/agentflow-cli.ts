@@ -315,9 +315,9 @@ else {
     else if (command === 'report') {
       const reportPath = pathsFor(config).reportPath;
       const report = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) as Record<string, unknown> : null;
-      const ledger = db.prepare(`SELECT json_extract(data,'$.executionRoleId') AS role, SUM(COALESCE(json_extract(data,'$.inputTokens'),0)) AS inputTokens,
+    const ledger = db.prepare(`SELECT json_extract(data,'$.roleId') AS role, SUM(COALESCE(json_extract(data,'$.inputTokens'),0)) AS inputTokens,
         SUM(COALESCE(json_extract(data,'$.outputTokens'),0)) AS outputTokens, COUNT(*) AS entries
-        FROM budget_ledger_entries GROUP BY role`).all() as { role: string | null; inputTokens: number; outputTokens: number; entries: number }[];
+        FROM budget_ledger_entries WHERE json_extract(data,'$.kind')='SETTLE' GROUP BY role`).all() as { role: string | null; inputTokens: number; outputTokens: number; entries: number }[];
       const tasks = db.prepare("SELECT json_extract(data,'$.status') AS status, COUNT(*) AS n FROM tasks WHERE project_id = ? GROUP BY status").all(projectId) as { status: string; n: number }[];
       const acceptance = assessAcceptanceFreshness({
         state: report?.state as string | undefined,

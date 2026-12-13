@@ -524,11 +524,11 @@ export class AgentOrchestrator {
                 recorder.record({ attemptId: d.binding.attemptId, operationId: d.binding.operationId, evidenceType: 'ARTIFACT_COLLECTION_ERROR', content: { index: i, reason: 'Artifact path, hash, size, content or permission validation failed' } }, `agent/${d.id}/artifact-error/${i}`);
             }
         // Source outputs are read from the approved workspace and hashed here. The
-        // Agent neither supplies their bytes nor their hashes; only non-JSON
-        // expected outputs use this path so declared JSON artifacts stay unchanged.
+        // Baseline-mapped source files can include package.json or other JSON
+        // configuration. Declared JSON artifacts still use the envelope path.
         const inputs = task.spec.executionContract?.inputManifest ?? [], declared = new Set(task.spec.expectedOutputs.filter(relativePath => result.artifacts.some(ref => declaresPath(ref.uri, relativePath))));
         for (const [i, relativePath] of task.spec.expectedOutputs.entries())
-            if (!/\.json$/i.test(relativePath) && !declared.has(relativePath))
+            if ((!/\.json$/i.test(relativePath) || inputs[i]?.id === `baseline-${i}`) && !declared.has(relativePath))
                 try {
                     ensure(p.permissionScope.readArtifacts, 'UNAUTHORIZED_ARTIFACT', 'Profile cannot read artifacts');
                     ensure(this.workspaces.readExpectedArtifact, 'UNSAFE_ARTIFACT', 'Workspace host cannot read pre-approved source outputs');

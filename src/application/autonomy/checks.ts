@@ -16,6 +16,12 @@ export function cleanTestEnv(): NodeJS.ProcessEnv {
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_OPTIONS;
   delete env.NODE_V8_COVERAGE;
+  // Model credentials belong to the host, including when it starts a
+  // project-wide test suite after the individual step checks.
+  for (const name of (env.AGENTFLOW_MODEL_CREDENTIAL_NAMES ?? '').split(',')) {
+    if (name) delete env[name];
+  }
+  delete env.AGENTFLOW_MODEL_CREDENTIAL_NAMES;
   return env;
 }
 export const supportedChecks: readonly string[] = ['artifact-test'];
