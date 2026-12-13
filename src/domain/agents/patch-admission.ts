@@ -19,6 +19,7 @@ export interface PatchAdmissionRequest {
   /** Workspace-relative files the approved Task may modify. Omitted keeps the
    * historical workspace-wide write grant. */
   readonly allowedWritePaths?: readonly string[] | undefined;
+  readonly allowedCreatePaths?: readonly string[] | undefined;
 }
 
 export type PatchAdmission =
@@ -136,8 +137,7 @@ function countOccurrences(haystack: readonly string[], needle: readonly string[]
 }
 
 /** Whole-patch admission before any side effect. It reuses the same path
- * canonicalization as the generic DSH write policy and rejects Add/Delete/Move
- * because the approved Task may only update already approved files. */
+ * canonicalization as the generic DSH write policy. Creation is opt-in. */
 export function admitPatch(input: PatchAdmissionRequest): PatchAdmission {
   const parsed = parseCodexPatch(input.patch);
   if ('error' in parsed) return reject('PATCH_SYNTAX', parsed.error);
@@ -145,7 +145,8 @@ export function admitPatch(input: PatchAdmissionRequest): PatchAdmission {
   const root = canonical(resolve(input.workspaceRoot));
   const allowed = input.allowedWritePaths?.map(path => canonical(resolve(root, path))) ?? null;
   for (const operation of parsed.operations) {
-    if (operation.kind !== 'update') return reject('PATCH_OPERATION_DENIED', `${operation.kind} operations are not approved; only Update File is allowed`);
+    if (operation.kind === 'delete' || (operation.kind === 'add' && !input.allowedCreatePaths?.length))
+      return reject('PATCH_OPERATION_DENIED', `${operation.kind} operations are not approved; only Update File is allowed`);
     if (operation.moveTo) return reject('PATCH_OPERATION_DENIED', `Move operations are not approved (${operation.path})`);
     // Models routinely echo a path the way the tool reported it, which can be an
     // absolute path inside the workspace. What bounds the write is the approved set,
@@ -159,6 +160,12 @@ export function admitPatch(input: PatchAdmissionRequest): PatchAdmission {
     if (allowed && !allowed.some(path => target.toLowerCase() === path.toLowerCase()))
       return reject('PATCH_PATH_DENIED', `Patch path is outside the approved output files: ${operation.path}`);
     const stat = lstatSync(target, { throwIfNoEntry: false });
+    if (operation.kind === 'add') {
+      const dest = relative(root, target).split(sep).join('/');
+      if (stat || !allowed || !input.allowedCreatePaths?.includes(dest) || !operation.hunks.length)
+        return reject('PATCH_OPERATION_DENIED', `Creation requires an approved absent output: ${operation.path}`);
+      continue;
+    }
     if (!stat) return reject('PATCH_TARGET_MISSING', `Update target does not exist: ${operation.path}`);
     if (stat.isSymbolicLink()) return reject('PATCH_PATH_DENIED', `Patch target is a symbolic link: ${operation.path}`);
     if (!stat.isFile()) return reject('PATCH_TARGET_NOT_FILE', `Update target is not a regular file: ${operation.path}`);

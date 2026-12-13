@@ -10,7 +10,7 @@ export const AgentFlowConfigSchema = z.strictObject({
   /** Root for the database, evidence, worktrees and integration tree. */
   dataRoot: z.string().min(1),
   repositoryPath: z.string().min(1),
-  goal: z.string().min(8),
+  goal: z.string().trim().min(1),
   requirements: z.array(z.string().min(1)).min(1).max(64),
   writablePaths: z.array(z.string().min(1)).min(1).max(64),
   sourcePaths: z.array(z.string().min(1)).min(1).max(64),

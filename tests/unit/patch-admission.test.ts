@@ -82,7 +82,11 @@ test('paths outside the approved output files, escapes and protected tests are r
   const root = workspace();
   const testsPatch = uniquePatch('tests/test_reporting.py');
   const escapePatch = uniquePatch('../outside.py');
-  const absolutePatch = uniquePatch(join(root, TARGET).replace(/\\/g, '/'));
+  const absolutePatch = uniquePatch(join(root, '..', 'outside.py').replace(/\\/g, '/'));
+  // DSH may echo the authorized file using its canonical absolute name.
+  const insidePatch = uniquePatch(join(root, TARGET).replace(/\\/g, '/'));
+  assert.equal(admitPatch({ patch: insidePatch, workspaceRoot: root, allowedWritePaths: [TARGET] }).ok, true);
+  assert.equal(permission(root, insidePatch).outcome, 'allow_once');
   for (const patch of [testsPatch, escapePatch, absolutePatch]) {
     const result = admitPatch({ patch, workspaceRoot: root, allowedWritePaths: [TARGET] });
     assert.equal(result.ok, false, patch);

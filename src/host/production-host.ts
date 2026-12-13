@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { DeliveryContractSchema } from '../application/delivery/contract.js';
 import { closeSync, openSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { DatabaseSync } from 'node:sqlite';
@@ -243,6 +244,7 @@ export async function assembleProductionHost(rawConfig: unknown, deps: Productio
     approved_model_value: `["${builderSpec.providerId}","${builderSpec.model}"]`,
     mode: 'CONTROLLED_WRITE', allowed_tools: ['glob', 'read', 'edit', 'apply_patch'],
     allowed_paths: [config.directory], allowed_write_paths: approvedWritePaths, allowed_commands: [],
+    allowed_create_paths: DeliveryContractSchema.safeParse(config.formal.contract).data?.createPaths,
     allow_network: false, workspace_alias: config.workspaceAlias,
     workspace_aliases: ['closure', ...Object.keys(config.worktrees.expectedPathsByTask).map(key => `wt-${key}`)],
     max_live_calls: config.maxLiveCalls, max_estimated_units: 50000,

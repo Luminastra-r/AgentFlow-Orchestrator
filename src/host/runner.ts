@@ -120,7 +120,7 @@ export async function runHostLoop(input: HostRunnerInput): Promise<HostRunnerRes
       sessions: { total: sessions.length, open: sessions.filter(s => s.status === 'OPEN').length, external: sessions.filter(s => s.externalSessionId).length },
       operations: { total: operations.length, unknown: operations.filter(o => ['UNKNOWN', 'MANUAL_REVIEW', 'RECONCILING'].includes(o.status)).length, unsettled: budget.unresolved().length },
       runStatus: {
-        active: runStatus.active, running: runStatus.running, paused: runStatus.paused, lastError: runStatus.lastError,
+        active: runStatus.active, running: runStatus.running, paused: runStatus.paused, lastError: runStatus.lastError, currentStep: runStatus.currentStep,
         planning: runStatus.planning, progress: runStatus.progress, continuation: runStatus.continuation,
         recovery: runStatus.recovery, repairsIssued: runStatus.repairsIssued, humanActionsOpen: runStatus.humanActionsOpen,
       },
